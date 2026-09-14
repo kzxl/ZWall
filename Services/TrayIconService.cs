@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -270,7 +270,7 @@ public class TrayIconService : IDisposable
             try
             {
                 File.Copy(currentImg, saveDialog.FileName, true);
-                MessageBox.Show(LocalizationManager.Get("Msg_SaveSuccess"), LocalizationManager.Get("Msg_SaveTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(LocalizationManager.Get("Msg_SaveWallpaperSuccess"), LocalizationManager.Get("Msg_SaveTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {

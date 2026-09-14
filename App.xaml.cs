@@ -41,6 +41,12 @@ public partial class App : Application
         DispatcherUnhandledException += (_, ev) =>
         {
             try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "ZeroWall_error.log"), $"[{DateTime.Now}] [Dispatcher] {ev.Exception}\n"); } catch { }
+            if (_trayIconService == null && _mainWindow == null)
+            {
+                MessageBox.Show($"ZeroWall encountered an error on startup:\n{ev.Exception.Message}", "ZeroWall Startup Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown();
+                return;
+            }
             ev.Handled = true;
         };
 
