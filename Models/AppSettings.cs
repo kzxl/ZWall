@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -62,7 +62,7 @@ public class AppSettings
     public WallpaperScale Scale { get; set; } = WallpaperScale.Fill;
     public int IntervalMinutes { get; set; } = 15;
     public bool AutoStart { get; set; } = true;
-    public string Language { get; set; } = "bilingual"; // "bilingual", "vi", "en"
+    public string Language { get; set; } = "vi"; // "vi", "en", "bilingual"
     public bool ShowWallpaperInfoOnDesktop { get; set; } = false; // Hiển thị tên ảnh và tác giả ở góc desktop
     public bool ShowWallpaperInfoInApp { get; set; } = true;      // Hiển thị tên ảnh và tác giả trong app & toast
     public int MaxCachedImages { get; set; } = 5;                 // Giới hạn số lượng ảnh tạm cuốn chiếu (FIFO)

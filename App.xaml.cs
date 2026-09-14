@@ -98,9 +98,9 @@ public partial class App : Application
     {
         LocalizationManager.CurrentLanguage = lang?.ToLowerInvariant() switch
         {
-            "vi" => AppLanguage.Vietnamese,
             "en" => AppLanguage.English,
-            _ => AppLanguage.Bilingual
+            "bilingual" => AppLanguage.Bilingual,
+            _ => AppLanguage.Vietnamese
         };
     }
 

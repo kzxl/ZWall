@@ -1296,7 +1296,7 @@ public class MainViewModel : ViewModelBase
         var remaining = _scheduler.GetRemainingTime();
         if (remaining <= TimeSpan.Zero)
         {
-            NextSwitchCountdownText = "⏳ " + (Language == "vietnamese" ? "Đang chuẩn bị đổi..." : "Switching soon...");
+            NextSwitchCountdownText = "⏳ " + (LocalizationManager.CurrentLanguage == AppLanguage.Vietnamese ? "Đang chuẩn bị đổi..." : "Switching soon...");
         }
         else if (remaining.TotalHours >= 1)
         {
@@ -1362,7 +1362,6 @@ public class MainViewModel : ViewModelBase
         _scheduler.Start();
 
         ShowToast(LocalizationManager.Get("Msg_SaveSuccess"), "Success");
-        _requestCloseOrHide();
     }
 
     private static void ManageAutoStart(bool enable)
