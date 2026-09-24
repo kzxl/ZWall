@@ -1,10 +1,10 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace ZeroWall.Services;
+namespace ZWall.Services;
 
 public class LiveWallpaperService
 {
@@ -165,7 +165,7 @@ public class LiveWallpaperService
 
     #region Managed Session Controller
 
-    private ZeroWall.Views.LiveWallpaperWindow? _activeWindow;
+    private ZWall.Views.LiveWallpaperWindow? _activeWindow;
     private System.Windows.Threading.DispatcherTimer? _monitorTimer;
 
     public bool IsActive => _activeWindow != null;
@@ -185,7 +185,7 @@ public class LiveWallpaperService
         Stop();
 
         CurrentVideoPath = videoPath;
-        _activeWindow = new ZeroWall.Views.LiveWallpaperWindow();
+        _activeWindow = new ZWall.Views.LiveWallpaperWindow();
         _activeWindow.Show();
 
         var helper = new System.Windows.Interop.WindowInteropHelper(_activeWindow);

@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace ZeroWall.Common;
+namespace ZWall.Common;
 
 public abstract class ViewModelBase : INotifyPropertyChanged
 {

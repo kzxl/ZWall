@@ -1,6 +1,6 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
-namespace ZeroWall.Services;
+namespace ZWall.Services;
 
 public enum AppLanguage
 {
@@ -30,15 +30,15 @@ public static class LocalizationManager
         { "Menu_ClearBackground", ("Clear Background", "Xóa hình nền") },
         { "Menu_Settings", ("Settings...", "Cài đặt...") },
         { "Menu_Exit", ("Exit", "Thoát") },
-        { "Tray_TooltipActive", ("ZeroWall — Active", "ZeroWall — Đang chạy") },
-        { "Tray_TooltipPaused", ("ZeroWall — Paused", "ZeroWall — Đang tạm dừng") },
+        { "Tray_TooltipActive", ("ZWall — Active", "ZWall — Đang chạy") },
+        { "Tray_TooltipPaused", ("ZWall — Paused", "ZWall — Đang tạm dừng") },
         { "Msg_NoActiveWallpaper", ("No active wallpaper to save.", "Không có hình nền nào đang hoạt động để lưu.") },
         { "Msg_SaveWallpaperSuccess", ("Wallpaper saved successfully!", "Đã lưu hình nền thành công!") },
         { "Msg_SaveError", ("Could not save image: {0}", "Không thể lưu hình ảnh: {0}") },
         { "Msg_SaveTitle", ("Save Wallpaper", "Lưu Hình Nền") },
 
         // MainWindow Navigation & Header
-        { "UI_Title", ("ZeroWall", "ZeroWall") },
+        { "UI_Title", ("ZWall", "ZWall") },
         { "UI_Subtitle", ("Dynamic multi-monitor wallpaper studio", "Bộ đổi hình nền tự động & đa màn hình") },
         { "UI_NavSources", ("🌐 Sources", "🌐 Nguồn ảnh") },
         { "UI_NavDisplays", ("🖥️ Displays", "🖥️ Màn hình") },

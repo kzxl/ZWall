@@ -1,6 +1,6 @@
-﻿using ZeroWall.Models;
+﻿using ZWall.Models;
 
-namespace ZeroWall.Providers;
+namespace ZWall.Providers;
 
 public class ImageProviderFactory : IImageProviderFactory
 {

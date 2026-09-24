@@ -1,10 +1,10 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
-using ZeroWall.Models;
-using ZeroWall.Providers;
+using ZWall.Models;
+using ZWall.Providers;
 
-namespace ZeroWall.Services;
+namespace ZWall.Services;
 
 public class Scheduler : IDisposable
 {

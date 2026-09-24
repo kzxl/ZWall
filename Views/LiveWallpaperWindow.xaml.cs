@@ -1,7 +1,7 @@
-using System;
+﻿using System;
 using System.Windows;
 
-namespace ZeroWall.Views;
+namespace ZWall.Views;
 
 public partial class LiveWallpaperWindow : Window
 {

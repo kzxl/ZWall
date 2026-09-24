@@ -3,7 +3,7 @@ using System.IO;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
 
-namespace ZeroWall.Common;
+namespace ZWall.Common;
 
 public class ImagePathToBitmapConverter : IValueConverter
 {

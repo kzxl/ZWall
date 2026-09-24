@@ -1,5 +1,5 @@
-<#
-    publish.ps1 — Publish script for ZeroWall (Dual Mode: Full & Lite)
+﻿<#
+    publish.ps1 — Publish script for ZWall (Dual Mode: Full & Lite)
     Adheres to AgentOption .NET Publish Release standard & ZeroUniverse rules.
 #>
 [CmdletBinding()]
@@ -12,7 +12,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
-$Proj = Join-Path $Root "ZeroWall.csproj"
+$Proj = Join-Path $Root "ZWall.csproj"
 $Dist = Join-Path $Root "publish"
 
 if (Test-Path $Dist) {
@@ -20,23 +20,23 @@ if (Test-Path $Dist) {
 }
 
 if ($Mode -eq 'Full' -or $Mode -eq 'All') {
-    Write-Host ">>> Publishing ZeroWall FULL (Self-Contained Single File)..." -ForegroundColor Cyan
+    Write-Host ">>> Publishing ZWall FULL (Self-Contained Single File)..." -ForegroundColor Cyan
     $outFull = Join-Path $Dist "full"
     dotnet publish $Proj -c $Configuration -r $Runtime --self-contained true `
         -p:PublishSingleFile=true `
         -p:IncludeNativeLibrariesForSelfExtract=true `
         -p:EnableCompressionInSingleFile=true `
         -o $outFull
-    Write-Host "  ✔ Full build generated at: $outFull\ZeroWall.exe" -ForegroundColor Green
+    Write-Host "  ✔ Full build generated at: $outFull\ZWall.exe" -ForegroundColor Green
 }
 
 if ($Mode -eq 'Lite' -or $Mode -eq 'All') {
-    Write-Host ">>> Publishing ZeroWall LITE (Framework-Dependent Single File)..." -ForegroundColor Cyan
+    Write-Host ">>> Publishing ZWall LITE (Framework-Dependent Single File)..." -ForegroundColor Cyan
     $outLite = Join-Path $Dist "lite"
     dotnet publish $Proj -c $Configuration -r $Runtime --self-contained false `
         -p:PublishSingleFile=true `
         -o $outLite
-    Write-Host "  ✔ Lite build generated at: $outLite\ZeroWall.exe" -ForegroundColor Green
+    Write-Host "  ✔ Lite build generated at: $outLite\ZWall.exe" -ForegroundColor Green
 }
 
-Write-Host ">>> ZeroWall publish completed successfully!" -ForegroundColor Green
+Write-Host ">>> ZWall publish completed successfully!" -ForegroundColor Green

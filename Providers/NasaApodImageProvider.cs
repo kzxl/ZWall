@@ -1,9 +1,9 @@
 ﻿using System.IO;
 using System.Net.Http;
 using System.Text.Json;
-using ZeroWall.Services;
+using ZWall.Services;
 
-namespace ZeroWall.Providers;
+namespace ZWall.Providers;
 
 public class NasaApodImageProvider : BaseHttpImageProvider
 {
@@ -18,7 +18,7 @@ public class NasaApodImageProvider : BaseHttpImageProvider
     {
         try
         {
-            var tempDir = Path.Combine(Path.GetTempPath(), "ZeroWall", "NasaApod");
+            var tempDir = Path.Combine(Path.GetTempPath(), "ZWall", "NasaApod");
             if (!Directory.Exists(tempDir))
             {
                 Directory.CreateDirectory(tempDir);

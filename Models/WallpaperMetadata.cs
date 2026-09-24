@@ -1,4 +1,4 @@
-﻿namespace ZeroWall.Models;
+﻿namespace ZWall.Models;
 
 public class WallpaperMetadata
 {

@@ -1,9 +1,9 @@
 ﻿using System.Net.Http;
 using System.Text.Json;
-using ZeroWall.Models;
-using ZeroWall.Services;
+using ZWall.Models;
+using ZWall.Services;
 
-namespace ZeroWall.Providers;
+namespace ZWall.Providers;
 
 public class UnsplashImageProvider : BaseHttpImageProvider
 {

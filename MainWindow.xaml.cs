@@ -1,8 +1,8 @@
 ﻿using System.ComponentModel;
 using System.Windows;
-using ZeroWall.ViewModels;
+using ZWall.ViewModels;
 
-namespace ZeroWall;
+namespace ZWall;
 
 public partial class MainWindow : Window
 {

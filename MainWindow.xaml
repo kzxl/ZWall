@@ -1,8 +1,8 @@
-<Window x:Class="ZeroWall.MainWindow"
+﻿<Window x:Class="ZWall.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:models="clr-namespace:ZeroWall.Models"
-        xmlns:common="clr-namespace:ZeroWall.Common"
+        xmlns:models="clr-namespace:ZWall.Models"
+        xmlns:common="clr-namespace:ZWall.Common"
         Title="{Binding AppTitleText}" Height="840" Width="920" MinHeight="750" MinWidth="860"
         Icon="assets/app_icon.png"
         WindowStartupLocation="CenterScreen" ResizeMode="CanResizeWithGrip"
@@ -228,7 +228,7 @@
                     <Image Source="assets/app_icon.png" Width="26" Height="26" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <StackPanel VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="ZeroWall" FontSize="18" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}"/>
+                            <TextBlock Text="ZWall" FontSize="18" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}"/>
                             <Border Background="#2A2F4A" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="v2.0" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource BrushPrimaryAccent}"/>
                             </Border>

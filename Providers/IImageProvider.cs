@@ -1,4 +1,4 @@
-﻿namespace ZeroWall.Providers;
+﻿namespace ZWall.Providers;
 
 public interface IImageProvider
 {

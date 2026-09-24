@@ -1,19 +1,19 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
-using ZeroWall.Models;
-using ZeroWall.Services;
-using ZeroWall.ViewModels;
+using ZWall.Models;
+using ZWall.Services;
+using ZWall.ViewModels;
 using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
 
-namespace ZeroWall;
+namespace ZWall;
 
 public partial class App : Application
 {
-    private const string MutexName = "Global\\ZeroWall_SingleInstance_Mutex";
+    private const string MutexName = "Global\\ZWall_SingleInstance_Mutex";
     private static Mutex? _singleInstanceMutex;
     private TrayIconService? _trayIconService;
     private Scheduler? _scheduler;
@@ -29,21 +29,21 @@ public partial class App : Application
         _singleInstanceMutex = new Mutex(true, MutexName, out bool isOnlyInstance);
         if (!isOnlyInstance)
         {
-            MessageBox.Show("ZeroWall is already running in the System Tray.", "ZeroWall", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("ZWall is already running in the System Tray.", "ZWall", MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
 
         AppDomain.CurrentDomain.UnhandledException += (_, ev) =>
         {
-            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "ZeroWall_error.log"), $"[{DateTime.Now}] [Unhandled] {ev.ExceptionObject}\n"); } catch { }
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "ZWall_error.log"), $"[{DateTime.Now}] [Unhandled] {ev.ExceptionObject}\n"); } catch { }
         };
         DispatcherUnhandledException += (_, ev) =>
         {
-            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "ZeroWall_error.log"), $"[{DateTime.Now}] [Dispatcher] {ev.Exception}\n"); } catch { }
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "ZWall_error.log"), $"[{DateTime.Now}] [Dispatcher] {ev.Exception}\n"); } catch { }
             if (_trayIconService == null && _mainWindow == null)
             {
-                MessageBox.Show($"ZeroWall encountered an error on startup:\n{ev.Exception.Message}", "ZeroWall Startup Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"ZWall encountered an error on startup:\n{ev.Exception.Message}", "ZWall Startup Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 Shutdown();
                 return;
             }

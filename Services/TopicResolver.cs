@@ -1,7 +1,7 @@
 ﻿using System.Collections.Concurrent;
-using ZeroWall.Models;
+using ZWall.Models;
 
-namespace ZeroWall.Services;
+namespace ZWall.Services;
 
 public static class TopicResolver
 {

@@ -2,10 +2,10 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using ZeroWall.Models;
+using ZWall.Models;
 using Microsoft.Win32;
 
-namespace ZeroWall.Services;
+namespace ZWall.Services;
 
 public class MonitorInfoItem
 {

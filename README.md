@@ -1,7 +1,7 @@
-# 🌌 ZeroWall — Dynamic Multi-Monitor Wallpaper Studio
+﻿# 🌌 ZWall — Dynamic Multi-Monitor Wallpaper Studio
 
 <p align="center">
-  <img src="assets/app_icon.png" width="96" height="96" alt="ZeroWall Logo" />
+  <img src="assets/app_icon.png" width="96" height="96" alt="ZWall Logo" />
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 
 ## 📖 Overview
 
-**ZeroWall** is a precision wallpaper management studio engineered for multi-monitor setups and aesthetic desktops. Part of the sovereign **ZeroUniverse** application suite, it couples direct Win32 COM `IDesktopWallpaper` topology control with hardware-accelerated SkiaSharp metadata rendering and curated online art providers.
+**ZWall** is a precision wallpaper management studio engineered for multi-monitor setups and aesthetic desktops. Part of the sovereign **ZeroUniverse** application suite, it couples direct Win32 COM `IDesktopWallpaper` topology control with hardware-accelerated SkiaSharp metadata rendering and curated online art providers.
 
 ---
 
@@ -73,7 +73,7 @@
 ## 🏗️ Architecture
 
 ```
-ZeroWall/
+ZWall/
 ├── Assets/                 # High-resolution icons and branding assets
 ├── Common/                 # WPF Converters, RelayCommands, AsyncRelayCommand
 ├── Models/                 # Configuration, Monitor info, Metadata, Enums
@@ -107,8 +107,8 @@ ZeroWall/
 
 ```bash
 # Clone the repository
-git clone https://github.com/kzxl/ZeroWall.git
-cd ZeroWall
+git clone https://github.com/kzxl/ZWall.git
+cd ZWall
 
 # Run development build
 dotnet run
@@ -118,7 +118,7 @@ dotnet run
 
 ## 📦 Publishing & Deployment
 
-ZeroWall supports two deployment options:
+ZWall supports two deployment options:
 
 ### 1. Lite (Framework-Dependent Single File)
 Requires .NET 8 Desktop Runtime installed on the machine. Small footprint (~15MB).

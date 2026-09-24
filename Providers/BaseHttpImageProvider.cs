@@ -1,9 +1,9 @@
 ﻿using System.IO;
 using System.Net;
 using System.Net.Http;
-using ZeroWall.Services;
+using ZWall.Services;
 
-namespace ZeroWall.Providers;
+namespace ZWall.Providers;
 
 public abstract class BaseHttpImageProvider : IImageProvider
 {
@@ -27,7 +27,7 @@ public abstract class BaseHttpImageProvider : IImageProvider
             return null;
         }
 
-        var tempDir = Path.Combine(Path.GetTempPath(), "ZeroWall", subFolder);
+        var tempDir = Path.Combine(Path.GetTempPath(), "ZWall", subFolder);
         if (!Directory.Exists(tempDir))
         {
             Directory.CreateDirectory(tempDir);

@@ -1,17 +1,17 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Forms;
 using System.Windows.Input;
-using ZeroWall.Common;
-using ZeroWall.Models;
-using ZeroWall.Providers;
-using ZeroWall.Services;
+using ZWall.Common;
+using ZWall.Models;
+using ZWall.Providers;
+using ZWall.Services;
 using Microsoft.Win32;
 using Application = System.Windows.Application;
 
-namespace ZeroWall.ViewModels;
+namespace ZWall.ViewModels;
 
 public class MainViewModel : ViewModelBase
 {
@@ -1122,7 +1122,7 @@ public class MainViewModel : ViewModelBase
     private void ClearBlacklist()
     {
         var confirmMsg = LocalizationManager.Get("Msg_ClearBlacklistConfirm");
-        var result = System.Windows.MessageBox.Show(confirmMsg, "ZeroWall", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        var result = System.Windows.MessageBox.Show(confirmMsg, "ZWall", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (result == MessageBoxResult.Yes)
         {
             BlacklistManager.Instance.Clear();
@@ -1371,7 +1371,7 @@ public class MainViewModel : ViewModelBase
             using var rk = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true);
             if (rk == null) return;
 
-            const string appName = "ZeroWall";
+            const string appName = "ZWall";
             var processPath = Environment.ProcessPath;
 
             if (string.IsNullOrEmpty(processPath)) return;

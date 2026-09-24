@@ -1,4 +1,4 @@
-﻿namespace ZeroWall.Services;
+﻿namespace ZWall.Services;
 
 public class WallpaperHistoryManager
 {

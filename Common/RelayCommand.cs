@@ -1,6 +1,6 @@
 ﻿using System.Windows.Input;
 
-namespace ZeroWall.Common;
+namespace ZWall.Common;
 
 public class RelayCommand : ICommand
 {

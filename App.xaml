@@ -1,7 +1,7 @@
-﻿<Application x:Class="ZeroWall.App"
+﻿<Application x:Class="ZWall.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:ZeroWall">
+             xmlns:local="clr-namespace:ZWall">
     <Application.Resources>
          
     </Application.Resources>

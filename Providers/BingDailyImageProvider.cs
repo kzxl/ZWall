@@ -1,9 +1,9 @@
-using System.IO;
+﻿using System.IO;
 using System.Net.Http;
 using System.Text.Json;
-using ZeroWall.Services;
+using ZWall.Services;
 
-namespace ZeroWall.Providers;
+namespace ZWall.Providers;
 
 public class BingDailyImageProvider : BaseHttpImageProvider
 {
@@ -11,7 +11,7 @@ public class BingDailyImageProvider : BaseHttpImageProvider
     {
         try
         {
-            var tempDir = Path.Combine(Path.GetTempPath(), "ZeroWall", "BingDaily");
+            var tempDir = Path.Combine(Path.GetTempPath(), "ZWall", "BingDaily");
             if (!Directory.Exists(tempDir))
             {
                 Directory.CreateDirectory(tempDir);

@@ -3,13 +3,13 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
-using ZeroWall.Models;
+using ZWall.Models;
 
-namespace ZeroWall.Services;
+namespace ZWall.Services;
 
 public static class WallpaperWatermarkService
 {
-    private static readonly string OverlayDir = Path.Combine(Path.GetTempPath(), "ZeroWall", "DesktopOverlays");
+    private static readonly string OverlayDir = Path.Combine(Path.GetTempPath(), "ZWall", "DesktopOverlays");
 
     static WallpaperWatermarkService()
     {

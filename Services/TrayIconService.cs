@@ -1,15 +1,15 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using ZeroWall.Services;
+using ZWall.Services;
 using Application = System.Windows.Application;
 using MessageBox = System.Windows.MessageBox;
 using MessageBoxButton = System.Windows.MessageBoxButton;
 using MessageBoxImage = System.Windows.MessageBoxImage;
 
-namespace ZeroWall.Services;
+namespace ZWall.Services;
 
 public class TrayIconService : IDisposable
 {
@@ -299,7 +299,7 @@ public class TrayIconService : IDisposable
 
     public static void OpenCacheFolder()
     {
-        var cachePath = Path.Combine(Path.GetTempPath(), "ZeroWall");
+        var cachePath = Path.Combine(Path.GetTempPath(), "ZWall");
         if (!Directory.Exists(cachePath))
         {
             Directory.CreateDirectory(cachePath);

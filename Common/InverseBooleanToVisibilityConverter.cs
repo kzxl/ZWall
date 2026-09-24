@@ -2,7 +2,7 @@
 using System.Windows;
 using System.Windows.Data;
 
-namespace ZeroWall.Common;
+namespace ZWall.Common;
 
 public class InverseBooleanToVisibilityConverter : IValueConverter
 {

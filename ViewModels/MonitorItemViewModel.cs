@@ -2,11 +2,11 @@
 using System.IO;
 using System.Windows.Forms;
 using System.Windows.Input;
-using ZeroWall.Common;
-using ZeroWall.Models;
-using ZeroWall.Services;
+using ZWall.Common;
+using ZWall.Models;
+using ZWall.Services;
 
-namespace ZeroWall.ViewModels;
+namespace ZWall.ViewModels;
 
 public class MonitorItemViewModel : ViewModelBase
 {

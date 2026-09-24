@@ -1,7 +1,7 @@
 ﻿using System.IO;
-using ZeroWall.Services;
+using ZWall.Services;
 
-namespace ZeroWall.Providers;
+namespace ZWall.Providers;
 
 public class LocalFolderImageProvider : IImageProvider
 {
