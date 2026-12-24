@@ -15,6 +15,7 @@
     <RootNamespace>ZWall</RootNamespace>
     <AssemblyName>ZWall</AssemblyName>
     <Product>ZWall</Product>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
     <Description>Modern Windows desktop wallpaper switcher with per-monitor rotation, 7 curated online sources, and ZeroUI dark theme.</Description>
   </PropertyGroup>
 
