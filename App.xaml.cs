@@ -123,11 +123,15 @@ public partial class App : Application
             {
                 _mainWindow?.Hide();
                 TrimWorkingSetMemory();
-            });
+            }, _liveWallpaperService);
 
             _mainWindow = new MainWindow(viewModel);
             _mainWindow.Closed += (_, _) =>
             {
+                if (_mainWindow?.DataContext is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                }
                 _mainWindow = null;
                 TrimWorkingSetMemory();
             };

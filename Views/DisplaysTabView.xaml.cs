@@ -1,8 +1,6 @@
-using System.Windows.Controls;
-
 namespace ZWall.Views;
 
-public partial class DisplaysTabView : UserControl
+public partial class DisplaysTabView : System.Windows.Controls.UserControl
 {
     public DisplaysTabView()
     {

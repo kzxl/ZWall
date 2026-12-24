@@ -555,6 +555,8 @@ public class MainViewModel : ViewModelBase, IDisposable
     private void ToggleTheme()
     {
         ZeroUI.Wpf.Theme.ZeroThemeEngine.ToggleTheme();
+        _settings.Theme = Theme;
+        _settings.Save();
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(Theme));
         OnPropertyChanged(nameof(ThemeToggleText));
@@ -1302,6 +1304,7 @@ public class MainViewModel : ViewModelBase, IDisposable
     private void SaveToSettings()
     {
         _settings.Language = Language;
+        _settings.Theme = Theme;
         _settings.Mode = Mode;
         _settings.Scale = Scale;
         _settings.IntervalMinutes = Math.Max(1, IntervalMinutes);
