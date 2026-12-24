@@ -1,147 +1,158 @@
-﻿# 🌌 ZWall — Dynamic Multi-Monitor Wallpaper Studio
+﻿# ZWall — Multi-Monitor Wallpaper Studio for Windows
 
 <p align="center">
-  <img src="assets/app_icon.png" width="96" height="96" alt="ZWall Logo" />
+  <img src="assets/app_icon.png" width="96" height="96" alt="ZWall logo" />
 </p>
 
 <p align="center">
-  <strong>Modern, high-performance Windows desktop wallpaper orchestrator with per-monitor management, rich curated online providers, frosted glass photo metadata watermarking, and dynamic scheduling.</strong>
+  <strong>Rotate wallpapers from seven sources, independently on every monitor, or play a video as your desktop background.</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Type-Desktop%20Application-007ACC?style=flat-square&logo=windows" alt="Type: Desktop App" />
-  <img src="https://img.shields.io/badge/Ecosystem-ZeroUniverse-8A2BE2?style=flat-square" alt="ZeroUniverse" />
-  <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=flat-square&logo=windows" alt="Windows x64" />
-  <img src="https://img.shields.io/badge/Distribution-Standalone%20Single--File-2ea44f?style=flat-square" alt="Distribution: Standalone Single-File" />
-  <img src="https://img.shields.io/badge/.NET-10.0%20WPF-512BD4?style=flat-square&logo=dotnet" alt=".NET 10.0 WPF" />
-  <img src="https://img.shields.io/badge/UI-Dark%20%2F%20Light%20Theme-6366F1?style=flat-square" alt="Dark / Light Theme" />
+  <a href="https://github.com/kzxl/ZWall/releases/latest"><img src="https://img.shields.io/github/v/release/kzxl/ZWall?style=flat-square" alt="Latest release" /></a>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011%20x64-0078D6?style=flat-square&logo=windows" alt="Windows 10 | 11 x64" />
+  <img src="https://img.shields.io/badge/.NET-10%20WPF-512BD4?style=flat-square&logo=dotnet" alt=".NET 10 WPF" />
   <img src="https://img.shields.io/badge/Dependencies-None-2ea44f?style=flat-square" alt="No NuGet dependencies" />
-  <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License" />
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/kzxl/ZWall?style=flat-square" alt="MIT license" /></a>
 </p>
 
-
 ---
 
-## 📖 Overview
+## Overview
 
-**ZWall** is a precision wallpaper management studio engineered for multi-monitor setups and aesthetic desktops. Part of the sovereign **ZeroUniverse** application suite, it couples direct Win32 COM `IDesktopWallpaper` topology control with hardware-accelerated SkiaSharp metadata rendering and curated online art providers.
+ZWall is a Windows desktop app that keeps your wallpaper fresh. It pulls images from online sources or a local folder, controls each monitor separately through the Windows `IDesktopWallpaper` COM API, and runs quietly in the system tray. It is a single executable with no third-party packages, and is part of the **ZeroUniverse** app suite.
 
----
+## Features
 
-## 🌟 Key Features
+### Seven wallpaper sources
 
-- 🎨 **7 Rich Wallpaper Sources**:
-  - **Pexels API**: Hand-curated professional photography tagged by themes (*nature, cyberpunk, architecture, minimal, space, ocean*). Requires a free API key from [pexels.com/api](https://www.pexels.com/api/).
-  - **Bing Daily 4K**: Official Microsoft Bing daily high-resolution landscape photography.
-  - **Wallhaven**: World's leading repository for high-resolution 2K/4K/8K anime, digital art, cyberpunk, and fantasy artwork.
-  - **NASA APOD**: Astronomy Picture of the Day from Hubble and James Webb Space Telescopes with deep space annotations.
-  - **Unsplash Photos**: Stunning real-world high-resolution photography from global contributors.
-  - **Reddit Wallpapers**: Top upvoted submissions from `r/wallpapers`, `r/EarthPorn`, `r/spaceporn`, `r/AnimeWallpaper`, and custom subreddits. Add a Reddit "installed app" client ID ([reddit.com/prefs/apps](https://www.reddit.com/prefs/apps)) to avoid anonymous-request blocks.
-  - **Local Folder**: Randomize and loop your own personal photo library with multi-format support (`.jpg`, `.jpeg`, `.png`, `.webp`, `.bmp`).
+| Source | What you get | Key needed |
+| :--- | :--- | :--- |
+| **Bing Daily** | Microsoft's recent daily photos (1920×1080) | No |
+| **Wallhaven** | 2K–8K art, anime, landscapes; artist topics such as WLOP, Guweiz, ghostblade | Optional (Wallhaven API key) |
+| **Pexels** | Professional photography by keyword | **Yes** — free at [pexels.com/api](https://www.pexels.com/api/) |
+| **Unsplash** | Photography by keyword | Recommended (Access Key); without one, a single fallback photo is used |
+| **Reddit** | Image posts from `r/wallpapers`, `r/EarthPorn`, `r/spaceporn`, or any subreddit | Recommended (client ID, see below) |
+| **NASA APOD** | Astronomy Picture of the Day | No (uses `DEMO_KEY`) |
+| **Local folder** | Your own `.jpg`, `.jpeg`, `.png`, `.webp`, `.bmp` files | No |
 
-- 🖥️ **Per-Monitor Multi-Display Topology**:
-  - Direct Win32 COM integration (`IDesktopWallpaper`) allows independent rotation for each connected display.
-  - Assign distinct keywords, categories, or providers per monitor (e.g., *Cyberpunk on Monitor 1, NASA Space on Monitor 2*).
-  - Supports **Synced** (single shared picture), **Per-Monitor** (individual photos), and **Span** (across physical screens).
+- **Topics**: enter several keywords or subreddits separated by `,` `;` or `|`. ZWall picks one at random or cycles through them in order.
+- **Landscape only**: portrait images are filtered out so Windows *Fill* mode doesn't crop away most of the picture.
+- **Test sample**: preview a source and its keywords in the app without touching your desktop.
 
-- ⚡ **Master-Detail 2-Column UX & Instant Preview**:
-  - Left column visual list of providers; right column instant configuration panel.
-  - **⚡ Test Sample Preview**: Test queries and API keys with 1-click preview directly inside the app without changing your current Windows desktop wallpaper.
+### Multi-monitor control
 
-- ⏱️ **Live Countdown Timer & Dynamic Scheduling**:
-  - Fine-grained switch frequency slider ranging from 1 to 1440 minutes.
-  - Quick-preset pills for instant interval switching (`15m`, `30m`, `1h`, `2h`, `4h`, `24h`).
-  - Real-time live countdown indicator in the bottom status bar (`⏱️ Next switch in: 14m 32s`).
+- Three modes: **Synced** (one image on every screen), **Per-Monitor** (its own source and topics for each display), and **Span** (one image stretched across all screens).
+- Monitors with the same resolution are told apart by their screen position, so each keeps its own settings.
+- Scaling modes: Fill, Fit, Stretch, Center, Tile, Span. Changing the mode repaints the current wallpaper immediately.
 
-- 🖼️ **Spotlight Frosted Glass Desktop Watermark**:
-  - High-performance SkiaSharp rendering pipeline draws an elegant frosted glass pill badge at the bottom corner of your wallpaper.
-  - Displays the photograph's title, artist, and provider source in native screen resolution without blur or distortion.
+### Live video wallpaper
 
-- 💾 **Smart Rolling Cache & Favorites**:
-  - FIFO auto-purging cache prevents disk clutter while enabling smooth offline rotations.
-  - 1-click **Add to Favorites** copies full-resolution images into your dedicated collection.
-  - Blacklist capability ensures unwanted wallpapers never appear again.
+- Play an `.mp4`, `.wmv`, `.avi`, or `.mkv` file behind your desktop icons (rendered on the desktop `WorkerW` layer).
+- Pauses automatically when a fullscreen app is active or when the laptop is running on battery.
+- Adjustable volume.
 
-- 🔐 **Private API Keys**:
-  - API keys are stored DPAPI-encrypted in `%APPDATA%\ZWall\settings.json`, readable only by your Windows account.
-  - Key fields are masked in the UI with a show/hide toggle.
+### Scheduling, history, and favorites
 
-- 🌐 **Instant Bilingual Localization**:
-  - On-the-fly switching between **Bilingual (English / Tiếng Việt)**, **English**, and **Tiếng Việt** across the entire UI without restarting.
+- Change interval from 1 minute to 24 hours, with quick presets (15 min, 30 min, 1 h, 2 h, 4 h, 24 h) and a live countdown.
+- Go back through the last 30 wallpapers.
+- Save a wallpaper to your favorites folder (default `Pictures\ZWall Wallpapers`).
+- Block a wallpaper so it never comes back.
+- Rolling download cache with a configurable size limit, optionally cleared on exit.
 
-- 🛸 **Silent Background & System Tray Operation**:
-  - Clean minimization to Windows System Tray.
-  - Right-click tray menu provides quick actions: *Change Wallpaper Now, Previous Wallpaper, Pause / Resume, Open Favorites, Settings, Exit*.
+### Desktop info badge
 
----
+- Optionally draws the image title, author, and source as a small frosted badge in the corner of the wallpaper, at native screen resolution.
 
-## 🏗️ Architecture
+### Privacy
 
-```
-ZWall/
-├── Assets/                 # High-resolution icons and branding assets
-├── Common/                 # WPF Converters, RelayCommands, AsyncRelayCommand
-├── Models/                 # Configuration, Monitor info, Metadata, Enums
-├── Providers/              # Modular image providers (Pexels, Wallhaven, Bing, Nasa, Unsplash, Reddit, Local)
-│   ├── IImageProvider.cs
-│   └── ImageProviderFactory.cs
-├── Services/               # Core business services
-│   ├── WallpaperManager.cs         # Win32 IDesktopWallpaper COM interop
-│   ├── Scheduler.cs                # Interval timer, countdown, and rotation loop
-│   ├── WatermarkService.cs         # SkiaSharp frosted glass badge compositor
-│   ├── CacheManager.cs             # FIFO rolling cache and Favorites management
-│   ├── BlacklistManager.cs         # SQLite/JSON image blacklisting
-│   ├── LocalizationManager.cs      # Bilingual runtime localization dictionary
-│   └── TrayIconService.cs          # WinForms NotifyIcon system tray integration
-├── ViewModels/             # MVVM ViewModels
-│   ├── MainViewModel.cs            # Primary application state and commands
-│   └── MonitorItemViewModel.cs     # Per-monitor card state and individual actions
-├── Themes/                 # Local control styles and dark/light palettes (no UI library dependency)
-└── Views / MainWindow.xaml # High-contrast XAML interface
-```
+- API keys are stored **encrypted with Windows DPAPI**: only your Windows account can read them.
+- Key fields are masked in the UI, with a Show/Hide button.
 
----
+### Tray and interface
 
-## 🚀 Getting Started
+- Runs in the system tray. The tray menu offers: next / previous wallpaper, pause / resume, save picture, view current file, block wallpaper, open cache folder, per-monitor actions (next on a given display, sync all, clear background), settings, and exit.
+- Dark and light themes.
+- English, Vietnamese, or bilingual UI, switchable without restarting.
 
-### Prerequisites
+## Download
 
-- **Windows 10** (build 1809 or later) or **Windows 11**
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (or .NET 10 Desktop Runtime)
+Get the latest build from the [Releases page](https://github.com/kzxl/ZWall/releases/latest):
 
-### Clone and Run
+| Edition | Size | Requirements |
+| :--- | :--- | :--- |
+| **Full** (`ZWall-vX.Y.Z-win-x64-Full.zip`) | ~68 MB | None — .NET is bundled |
+| **Lite** (`ZWall-vX.Y.Z-win-x64-Lite.zip`) | ~2 MB | [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
-```bash
-# Clone the repository
+Extract the zip and run `ZWall.exe`. New installs start on **Bing Daily**, which needs no setup.
+
+## Setting up API keys
+
+Open the **Sources** tab, select a source, and paste the key into its field.
+
+- **Pexels** (required): create a free key at [pexels.com/api](https://www.pexels.com/api/).
+- **Reddit** (recommended): Reddit often blocks anonymous requests. Go to [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps), create an app of type **installed app**, and paste its client ID. No password or secret is needed.
+- **Wallhaven** (optional): an API key from your Wallhaven account settings.
+- **Unsplash** (recommended): an Access Key from [unsplash.com/developers](https://unsplash.com/developers).
+
+### Where ZWall stores data
+
+| Data | Location |
+| :--- | :--- |
+| Settings (keys encrypted) | `%APPDATA%\ZWall\settings.json` |
+| Blocked wallpapers | `%APPDATA%\ZWall\blacklist.json` |
+| Download cache | `%TEMP%\ZWall\` |
+| Favorites | `Pictures\ZWall Wallpapers` (configurable) |
+
+Because keys are encrypted for your Windows account, copying `settings.json` to another user or PC means re-entering the keys.
+
+## Building from source
+
+Requirements: Windows 10 (1809+) or 11, and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+```powershell
 git clone https://github.com/kzxl/ZWall.git
 cd ZWall
 
-# Run development build
-dotnet run
+dotnet run                  # run a development build
+dotnet test ZWall.slnx      # run the unit tests
 ```
 
----
+### Publishing
 
-## 📦 Publishing & Deployment
+`publish.ps1` builds both editions into `publish\full` and `publish\lite`:
 
-ZWall supports two deployment options:
-
-### 1. Lite (Framework-Dependent Single File)
-Requires .NET 10 Desktop Runtime installed on the machine. Small footprint (~2 MB).
-
-```bash
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./publish/lite
+```powershell
+.\publish.ps1               # Full + Lite
+.\publish.ps1 -Mode Lite    # one edition only (Full | Lite | All)
 ```
 
-### 2. Full (Self-Contained Single File)
-Standalone executable. Can be copied and run on any modern Windows 64-bit PC without installing .NET Runtime.
+## Project structure
 
-```bash
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ./publish/full
+```
+ZWall/
+├── Common/        # MVVM base classes, RelayCommand, converters
+├── Models/        # AppSettings, provider and monitor configs, wallpaper metadata
+├── Providers/     # Image sources (Bing, Wallhaven, Pexels, Unsplash, Reddit, NASA, Local)
+├── Services/
+│   ├── WallpaperManager.cs          # IDesktopWallpaper COM interop, per-monitor control
+│   ├── Scheduler.cs                 # Interval timer, countdown, rotation
+│   ├── LiveWallpaperService.cs      # Video wallpaper on the WorkerW layer, auto-pause
+│   ├── WallpaperWatermarkService.cs # Desktop info badge (GDI+)
+│   ├── SecretProtector.cs           # DPAPI encryption for API keys
+│   ├── ThemeTokenService.cs         # Dark/light palettes and contrast-safe brushes
+│   ├── TopicResolver.cs             # Random / sequential topic selection
+│   ├── CacheManager.cs, BlacklistManager.cs, WallpaperHistoryManager.cs
+│   ├── LocalizationManager.cs       # English / Vietnamese strings
+│   └── TrayIconService.cs           # System tray icon and menu
+├── Themes/        # Control styles, app theme, icons
+├── ViewModels/    # MainViewModel (split into partials), MonitorItemViewModel
+├── Views/         # Sources, Displays, Settings, Live Video tabs; SecretBox
+└── tests/         # xUnit tests
 ```
 
----
+## License
 
-## 📄 License
+ZWall is released under the [MIT License](LICENSE).
 
-This project is licensed under the [MIT License](LICENSE). Part of the **ZeroUniverse** ecosystem.
+The control styles in `Themes/ZWallControls.xaml` are adapted from [ZeroUI](https://github.com/kzxl/ZeroUI) 1.5.0, also MIT-licensed.
