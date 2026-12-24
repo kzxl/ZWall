@@ -125,7 +125,7 @@
                                            VerticalAlignment="Center" Margin="10,0,0,0"/>
                                 <Border DockPanel.Dock="Right" Style="{StaticResource BadgeSuccessStyle}"
                                         VerticalAlignment="Center" Margin="6,0,0,0">
-                                    <TextBlock Text="{Binding DataContext.ConnectedStatusText, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    <TextBlock Text="{Binding DataContext.ConnectedStatusText, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                FontSize="11" FontWeight="SemiBold"
                                                Foreground="{DynamicResource BrushSuccessFg}"/>
                                 </Border>
@@ -154,7 +154,7 @@
                                         <Grid>
                                             <Image Source="{Binding CurrentWallpaperPath, Converter={StaticResource ImagePathToBitmap}, ConverterParameter=360}"
                                                    Stretch="UniformToFill"/>
-                                            <TextBlock Text="{Binding DataContext.PreviewPlaceholderText, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            <TextBlock Text="{Binding DataContext.PreviewPlaceholderText, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                        Style="{StaticResource MutedCaptionTextStyle}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        TextAlignment="Center" TextWrapping="Wrap" Margin="8,0"

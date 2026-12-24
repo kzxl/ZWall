@@ -33,7 +33,7 @@ public class MonitorItemViewModel : ViewModelBase
     public uint DisplayIndex => Info.Index + 1;
 
     public string ResolutionText => $"{Width} × {Height}";
-    public string DisplayTitle => $"Màn hình {DisplayIndex}: {FriendlyName}";
+    public string DisplayTitle => $"{LocalizationManager.Get("UI_MonitorPrefix")} {DisplayIndex}";
 
     public string CurrentWallpaperPath
     {
@@ -185,17 +185,17 @@ public class MonitorItemViewModel : ViewModelBase
                 {
                     CurrentWallpaperPath = newPath;
                 }
-                _showToast($"Đã đổi ảnh màn hình {DisplayIndex} ({FriendlyName}) thành công.", "Success");
+                _showToast(string.Format(LocalizationManager.Get("Msg_MonitorChanged"), DisplayIndex), "Success");
             }
             else
             {
-                _showToast($"Không thể đổi ảnh màn hình {DisplayIndex}. Vui lòng thử lại.", "Warning");
+                _showToast(string.Format(LocalizationManager.Get("Msg_MonitorChangeFailed"), DisplayIndex), "Warning");
             }
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[MonitorItemViewModel] Error changing wallpaper: {ex.Message}");
-            _showToast($"Lỗi: {ex.Message}", "Error");
+            _showToast($"{string.Format(LocalizationManager.Get("Msg_MonitorChangeFailed"), DisplayIndex)} ({ex.Message})", "Error");
         }
         finally
         {
@@ -247,6 +247,7 @@ public class MonitorItemViewModel : ViewModelBase
 
     public void RefreshLocalization()
     {
+        OnPropertyChanged(nameof(DisplayTitle));
         OnPropertyChanged(nameof(SourceLabelText));
         OnPropertyChanged(nameof(ChangeThisBtnText));
         OnPropertyChanged(nameof(PrimaryBadgeText));

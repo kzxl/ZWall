@@ -1,19 +1,23 @@
 ﻿using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
-using System.Windows;
-using System.Windows.Forms;
 using System.Windows.Input;
 using ZWall.Common;
 using ZWall.Models;
 using ZWall.Providers;
 using ZWall.Services;
-using Microsoft.Win32;
 using Application = System.Windows.Application;
 
 namespace ZWall.ViewModels;
 
-public class MainViewModel : ViewModelBase, IDisposable
+/// <summary>
+/// Main window state. Split into partial files:
+/// <list type="bullet">
+/// <item><c>MainViewModel.cs</c> — fields, lifecycle, callbacks, observable state.</item>
+/// <item><c>MainViewModel.Localization.cs</c> — localized display strings and language refresh.</item>
+/// <item><c>MainViewModel.Actions.cs</c> — command handlers and settings persistence.</item>
+/// </list>
+/// </summary>
+public partial class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly AppSettings _settings;
     private readonly Scheduler _scheduler;
@@ -21,8 +25,8 @@ public class MainViewModel : ViewModelBase, IDisposable
     private readonly LiveWallpaperService _liveWallpaper;
     private bool _disposed;
 
-    // Navigation Tabs
-    private int _selectedTabIndex = 0; // 0 = Sources, 1 = Displays, 2 = Settings
+    // 0 = Sources, 1 = Displays, 2 = Settings, 3 = Live Video
+    private int _selectedTabIndex = 0;
 
     // Settings state
     private WallpaperMode _mode;
@@ -47,7 +51,7 @@ public class MainViewModel : ViewModelBase, IDisposable
     private string _providerDescription = string.Empty;
     private string _changeNowButtonText = LocalizationManager.Get("UI_ChangeNowBtn");
 
-    // In-Window Toast / InfoBar
+    // In-window toast / InfoBar
     private string _statusMessage = string.Empty;
     private string _statusSeverity = "Info"; // "Success", "Info", "Warning", "Error"
     private bool _isStatusVisible;
@@ -69,9 +73,6 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     public ObservableCollection<MonitorItemViewModel> Monitors { get; } = [];
     public ObservableCollection<int> CacheLimitOptions { get; } = [5, 10, 20, 50];
-
-    public string PerMonitorActiveBannerText => LocalizationManager.Get("UI_PerMonitorActiveBanner");
-    public string SyncedActiveBannerText => LocalizationManager.Get("UI_SyncedActiveBanner");
 
     // Commands
     public ICommand SelectTabCommand { get; }
@@ -129,7 +130,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             if (p is string tag && !string.IsNullOrWhiteSpace(tag))
             {
                 PexelsQuery = TopicResolver.ToggleTopic(PexelsQuery, tag);
-                ShowToast($"Chủ đề Pexels: {PexelsQuery}", "Info");
+                ShowTopicToast("Pexels", PexelsQuery);
             }
         });
 
@@ -138,7 +139,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             if (p is string sub && !string.IsNullOrWhiteSpace(sub))
             {
                 RedditSubreddit = TopicResolver.ToggleTopic(RedditSubreddit, sub);
-                ShowToast($"Subreddit: {RedditSubreddit}", "Info");
+                ShowTopicToast("Subreddit", RedditSubreddit);
             }
         });
 
@@ -147,7 +148,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             if (p is string q && !string.IsNullOrWhiteSpace(q))
             {
                 WallhavenQuery = TopicResolver.ToggleTopic(WallhavenQuery, q);
-                ShowToast($"Chủ đề Wallhaven: {WallhavenQuery}", "Info");
+                ShowTopicToast("Wallhaven", WallhavenQuery);
             }
         });
 
@@ -165,7 +166,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             if (p != null && int.TryParse(p.ToString(), out int mins))
             {
                 IntervalMinutes = mins;
-                ShowToast($"Tần suất đổi ảnh: {mins} phút", "Info");
+                ShowToast(string.Format(LocalizationManager.Get("Msg_IntervalUpdated"), mins), "Info");
             }
         });
 
@@ -185,14 +186,13 @@ public class MainViewModel : ViewModelBase, IDisposable
         RetryLastActionCommand = new AsyncRelayCommand(RetryLastActionAsync, () => !IsChangingWallpaper);
         RefreshMonitorsCommand = new RelayCommand(LoadMonitors);
 
-        // Toast auto-dismiss timer (Success/Info only)
+        // Auto-dismisses Success/Info toasts only.
         _toastTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(4)
         };
         _toastTimer.Tick += OnToastTimerTick;
 
-        // Setup 1-second countdown timer
         _countdownTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(1)
@@ -225,7 +225,35 @@ public class MainViewModel : ViewModelBase, IDisposable
         GC.SuppressFinalize(this);
     }
 
+    private void ShowTopicToast(string sourceLabel, string topics)
+    {
+        ShowToast(string.Format(LocalizationManager.Get("Msg_TopicUpdated"), sourceLabel, topics), "Info");
+    }
+
     private void OnCountdownTimerTick(object? sender, EventArgs e) => UpdateCountdownText();
+
+    private void UpdateCountdownText()
+    {
+        if (IsPaused)
+        {
+            NextSwitchCountdownText = LocalizationManager.Get("UI_PausedStatus");
+            return;
+        }
+
+        var remaining = _scheduler.GetRemainingTime();
+        if (remaining <= TimeSpan.Zero)
+        {
+            NextSwitchCountdownText = LocalizationManager.Get("UI_SwitchingSoon");
+        }
+        else if (remaining.TotalHours >= 1)
+        {
+            NextSwitchCountdownText = $"{LocalizationManager.Get("UI_NextCountdown")} {(int)remaining.TotalHours}h {remaining.Minutes:D2}m {remaining.Seconds:D2}s";
+        }
+        else
+        {
+            NextSwitchCountdownText = $"{LocalizationManager.Get("UI_NextCountdown")} {remaining.Minutes}m {remaining.Seconds:D2}s";
+        }
+    }
 
     private void OnPauseStateChangedCallback(bool isPaused)
     {
@@ -293,7 +321,7 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     #endregion
 
-    #region Live Video Wallpaper Properties & Methods
+    #region Live Video Wallpaper Properties
 
     private string _liveVideoPath = string.Empty;
     public string LiveVideoPath
@@ -345,49 +373,6 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     public string LiveWallpaperStatusText => IsLiveWallpaperRunning ? LocalizationManager.Get("UI_LiveStatusRunning") : LocalizationManager.Get("UI_LiveStatusStopped");
 
-    private void BrowseLiveVideo()
-    {
-        using var dialog = new System.Windows.Forms.OpenFileDialog
-        {
-            Title = "Chọn video làm Live Wallpaper",
-            Filter = "Video Files (*.mp4;*.wmv;*.avi;*.mkv)|*.mp4;*.wmv;*.avi;*.mkv|All Files (*.*)|*.*"
-        };
-        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
-        {
-            LiveVideoPath = dialog.FileName;
-            ShowToast($"Đã chọn video: {Path.GetFileName(LiveVideoPath)}", "Info");
-        }
-    }
-
-    private void ToggleLiveWallpaper()
-    {
-        if (IsLiveWallpaperRunning)
-        {
-            _liveWallpaper.Stop();
-            IsLiveWallpaperRunning = false;
-            ShowToast(LocalizationManager.Get("Msg_LiveStopped"), "Info");
-        }
-        else
-        {
-            if (string.IsNullOrWhiteSpace(LiveVideoPath) || !File.Exists(LiveVideoPath))
-            {
-                ShowToast(LocalizationManager.Get("Msg_LiveSelectValidVideo"), "Warning");
-                return;
-            }
-
-            bool ok = _liveWallpaper.Start(LiveVideoPath);
-            IsLiveWallpaperRunning = _liveWallpaper.IsActive;
-            if (ok)
-            {
-                ShowToast(LocalizationManager.Get("Msg_LiveStarted"), "Success");
-            }
-            else
-            {
-                ShowToast(LocalizationManager.Get("Msg_LiveAttachFailed"), "Error");
-            }
-        }
-    }
-
     #endregion
 
     #region Live Wallpaper Preview Properties
@@ -416,7 +401,7 @@ public class MainViewModel : ViewModelBase, IDisposable
     {
         get
         {
-            if (string.IsNullOrEmpty(CurrentWallpaperPath)) return "Chưa có hình nền";
+            if (string.IsNullOrEmpty(CurrentWallpaperPath)) return LocalizationManager.Get("UI_NoWallpaperTitle");
             return Path.GetFileName(CurrentWallpaperPath);
         }
     }
@@ -425,7 +410,7 @@ public class MainViewModel : ViewModelBase, IDisposable
     {
         get
         {
-            if (string.IsNullOrEmpty(CurrentWallpaperPath)) return "Chưa có hình nền";
+            if (string.IsNullOrEmpty(CurrentWallpaperPath)) return LocalizationManager.Get("UI_NoWallpaperTitle");
             var meta = WallpaperMetadataManager.Instance.GetMetadata(CurrentWallpaperPath);
             if (meta != null && !string.IsNullOrWhiteSpace(meta.Title))
             {
@@ -459,7 +444,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         {
             if (string.IsNullOrEmpty(CurrentWallpaperPath) || !File.Exists(CurrentWallpaperPath))
             {
-                return "Đang chờ đổi ảnh tự động...";
+                return LocalizationManager.Get("UI_WaitingAutoSwitch");
             }
             try
             {
@@ -467,11 +452,11 @@ public class MainViewModel : ViewModelBase, IDisposable
                 double sizeKb = fi.Length / 1024.0;
                 var meta = WallpaperMetadataManager.Instance.GetMetadata(CurrentWallpaperPath);
                 string provider = !string.IsNullOrEmpty(meta?.Provider) ? meta.Provider : SourceType;
-                return $"Nguồn: {provider} | Kích thước: {sizeKb:F1} KB | Cập nhật: {fi.LastWriteTime:HH:mm:ss}";
+                return string.Format(LocalizationManager.Get("UI_DetailsFormat"), provider, sizeKb, fi.LastWriteTime);
             }
             catch
             {
-                return $"Nguồn: {SourceType}";
+                return string.Format(LocalizationManager.Get("UI_DetailsSourceOnly"), SourceType);
             }
         }
     }
@@ -550,7 +535,6 @@ public class MainViewModel : ViewModelBase, IDisposable
     public bool IsDarkTheme => ZeroUI.Wpf.Theme.ZeroThemeEngine.IsDark;
     public string Theme => IsDarkTheme ? "obsidian_dark" : "clean_light";
     public string ThemeToggleText => IsDarkTheme ? LocalizationManager.Get("UI_ThemeLight") : LocalizationManager.Get("UI_ThemeDark");
-    public string ThemeToggleTooltipText => LocalizationManager.Get("UI_ThemeToggleTooltip");
 
     private void ToggleTheme()
     {
@@ -582,14 +566,6 @@ public class MainViewModel : ViewModelBase, IDisposable
     }
 
     public string PauseResumeBtnText => IsPaused ? LocalizationManager.Get("UI_ResumeBtn") : LocalizationManager.Get("UI_PauseBtn");
-    public string PreviousBtnText => LocalizationManager.Get("UI_PreviousBtn");
-
-    private async Task PreviousWallpaperAsync()
-    {
-        await _scheduler.PreviousWallpaperAsync();
-        CurrentWallpaperPath = _scheduler.GetCurrentActiveWallpaperPath();
-        CanGoBack = _scheduler.History.CanGoBack;
-    }
 
     #endregion
 
@@ -865,7 +841,8 @@ public class MainViewModel : ViewModelBase, IDisposable
         set => SetProperty(ref _clearCacheOnExit, value);
     }
 
-    private string _cacheUsageText = "0.0 MB (0 ảnh)";
+    // Populated by RefreshCacheStats() during LoadFromSettings().
+    private string _cacheUsageText = string.Empty;
     public string CacheUsageText
     {
         get => _cacheUsageText;
@@ -924,690 +901,4 @@ public class MainViewModel : ViewModelBase, IDisposable
     }
 
     #endregion
-
-    #region Localized Strings for UI Binding
-
-    public string AppTitleText => LocalizationManager.Get("UI_Title");
-    public string AppSubtitleText => LocalizationManager.Get("UI_Subtitle");
-    public string LanguageLabelText => LocalizationManager.Get("UI_LanguageLabel");
-    public string ModeSectionText => LocalizationManager.Get("UI_ModeSection");
-    public string ModeSyncedText => LocalizationManager.Get("UI_ModeSynced");
-    public string ModePerMonitorText => LocalizationManager.Get("UI_ModePerMonitor");
-    public string ModeSpanText => LocalizationManager.Get("UI_ModeSpan");
-    public string ScaleLabelText => LocalizationManager.Get("UI_ScaleLabel");
-
-    public string SourceSectionText => LocalizationManager.Get("UI_SourceSection");
-    public string SourceBingText => LocalizationManager.Get("UI_SourceBing");
-    public string SourceRedditText => LocalizationManager.Get("UI_SourceReddit");
-    public string SourceWallhavenText => LocalizationManager.Get("UI_SourceWallhaven");
-    public string SourceNasaText => LocalizationManager.Get("UI_SourceNasa");
-    public string SourceLocalText => LocalizationManager.Get("UI_SourceLocal");
-    public string SourcePexelsText => LocalizationManager.Get("UI_SourcePexels");
-    public string SourceUnsplashText => LocalizationManager.Get("UI_SourceUnsplash");
-
-    public string RedditSubLabelText => LocalizationManager.Get("UI_RedditSub");
-    public string WallhavenQueryLabelText => LocalizationManager.Get("UI_WallhavenQuery");
-    public string WallhavenApiKeyLabelText => LocalizationManager.Get("UI_WallhavenApiKey");
-    public string LocalFolderPathLabelText => LocalizationManager.Get("UI_LocalFolderPath");
-    public string BrowseBtnText => LocalizationManager.Get("UI_BrowseBtn");
-    public string PexelsApiKeyLabelText => LocalizationManager.Get("UI_PexelsApiKey");
-    public string PexelsQueryLabelText => LocalizationManager.Get("UI_PexelsQuery");
-    public string UnsplashQueryLabelText => LocalizationManager.Get("UI_UnsplashQuery");
-    public string UnsplashApiKeyLabelText => LocalizationManager.Get("UI_UnsplashApiKey");
-    public string TopicModeLabelText => LocalizationManager.Get("UI_TopicModeLabel");
-    public string TopicModeRandomText => LocalizationManager.Get("UI_TopicModeRandom");
-    public string TopicModeSequentialText => LocalizationManager.Get("UI_TopicModeSequential");
-    public string TopicHelpText => LocalizationManager.Get("UI_TopicHelp");
-    public string ClearTopicsBtnText => LocalizationManager.Get("UI_ClearTopicsBtn");
-
-    public string IntervalLabelText => LocalizationManager.Get("UI_IntervalLabel");
-    public string MinutesUnitText => LocalizationManager.Get("UI_MinutesUnit");
-    public string AutoStartText => LocalizationManager.Get("UI_AutoStart");
-    public string ShowWallpaperInfoOnDesktopText => LocalizationManager.Get("UI_ShowWallpaperInfoOnDesktop");
-    public string ShowWallpaperInfoInAppText => LocalizationManager.Get("UI_ShowWallpaperInfoInApp");
-    public string FavoriteBtnText => LocalizationManager.Get("UI_FavoriteBtn");
-    public string CacheSectionText => LocalizationManager.Get("UI_CacheSection");
-    public string MaxCachedImagesText => LocalizationManager.Get("UI_MaxCachedImages");
-    public string ClearCacheOnExitText => LocalizationManager.Get("UI_ClearCacheOnExit");
-    public string CurrentCacheUsageText => LocalizationManager.Get("UI_CurrentCacheUsage");
-    public string ClearCacheNowBtnText => LocalizationManager.Get("UI_ClearCacheNowBtn");
-    public string OpenFavoritesFolderBtnText => LocalizationManager.Get("UI_OpenFavoritesFolderBtn");
-    public string ClearBlacklistBtnText => LocalizationManager.Get("UI_ClearBlacklistBtn");
-    public string SaveBtnText => LocalizationManager.Get("UI_SaveBtn");
-
-    // Navigation Tabs & Header
-    public string NavSourcesText => LocalizationManager.Get("UI_NavSources");
-    public string NavDisplaysText => LocalizationManager.Get("UI_NavDisplays");
-    public string NavSettingsText => LocalizationManager.Get("UI_NavSettings");
-    public string PexelsDefaultBadgeText => LocalizationManager.Get("UI_PexelsDefaultBadge");
-
-    // Hero Preview Bar
-    public string PreviewPlaceholderText => LocalizationManager.Get("UI_PreviewPlaceholder");
-    public string SavePictureBtnText => LocalizationManager.Get("UI_SavePictureBtn");
-    public string ViewFileBtnText => LocalizationManager.Get("UI_ViewFileBtn");
-    public string BlacklistBtnText => LocalizationManager.Get("UI_BlacklistBtn");
-
-    // Tab 0: Sources
-    public string SelectSourceTitleText => LocalizationManager.Get("UI_SelectSourceTitle");
-    public string CardTitlePexelsText => LocalizationManager.Get("UI_CardTitlePexels");
-    public string CardTitleBingText => LocalizationManager.Get("UI_CardTitleBing");
-    public string CardTitleWallhavenText => LocalizationManager.Get("UI_CardTitleWallhaven");
-    public string CardTitleNasaText => LocalizationManager.Get("UI_CardTitleNasa");
-    public string CardTitleUnsplashText => LocalizationManager.Get("UI_CardTitleUnsplash");
-    public string CardTitleRedditText => LocalizationManager.Get("UI_CardTitleReddit");
-    public string CardTitleLocalText => LocalizationManager.Get("UI_CardTitleLocal");
-    public string BadgeUltraHdText => LocalizationManager.Get("UI_BadgeUltraHd");
-    public string BadgeDailyText => LocalizationManager.Get("UI_BadgeDaily");
-    public string BadgeArtText => LocalizationManager.Get("UI_BadgeArt");
-    public string BadgeSpaceText => LocalizationManager.Get("UI_BadgeSpace");
-    public string BadgeCommunityText => LocalizationManager.Get("UI_BadgeCommunity");
-    public string BadgeOfflineText => LocalizationManager.Get("UI_BadgeOffline");
-
-    public string CardPexelsDescText => LocalizationManager.Get("UI_CardPexelsDesc");
-    public string CardBingDescText => LocalizationManager.Get("UI_CardBingDesc");
-    public string CardWallhavenDescText => LocalizationManager.Get("UI_CardWallhavenDesc");
-    public string CardNasaDescText => LocalizationManager.Get("UI_CardNasaDesc");
-    public string CardUnsplashDescText => LocalizationManager.Get("UI_CardUnsplashDesc");
-    public string CardRedditDescText => LocalizationManager.Get("UI_CardRedditDesc");
-    public string CardLocalDescText => LocalizationManager.Get("UI_CardLocalDesc");
-
-    public string ConfigPexelsTitleText => LocalizationManager.Get("UI_ConfigPexelsTitle");
-    public string KeyValidText => LocalizationManager.Get("UI_KeyValid");
-    public string QuickTopicHintText => LocalizationManager.Get("UI_QuickTopicHint");
-    public string PexelsKeyHelpText => LocalizationManager.Get("UI_PexelsKeyHelp");
-    public string ConfigWallhavenTitleText => LocalizationManager.Get("UI_ConfigWallhavenTitle");
-    public string ConfigRedditTitleText => LocalizationManager.Get("UI_ConfigRedditTitle");
-    public string ConfigLocalTitleText => LocalizationManager.Get("UI_ConfigLocalTitle");
-    public string ConfigUnsplashTitleText => LocalizationManager.Get("UI_ConfigUnsplashTitle");
-    public string BingNoConfigHintText => LocalizationManager.Get("UI_BingNoConfigHint");
-    public string NasaNoConfigHintText => LocalizationManager.Get("UI_NasaNoConfigHint");
-
-    // Tab 1: Displays & Scale
-    public string ScaleFillText => LocalizationManager.Get("UI_ScaleFill");
-    public string ScaleFitText => LocalizationManager.Get("UI_ScaleFit");
-    public string ScaleStretchText => LocalizationManager.Get("UI_ScaleStretch");
-    public string ScaleCenterText => LocalizationManager.Get("UI_ScaleCenter");
-    public string ScaleTileText => LocalizationManager.Get("UI_ScaleTile");
-    public string ScaleSpanText => LocalizationManager.Get("UI_ScaleSpan");
-    public string DetectedMonitorsTitleText => LocalizationManager.Get("UI_DetectedMonitorsTitle");
-    public string ConnectedStatusText => LocalizationManager.Get("UI_ConnectedStatus");
-
-    // Tab 2: Settings & Presets
-    public string IntervalSectionTitleText => LocalizationManager.Get("UI_IntervalSectionTitle");
-    public string QuickIntervalTitleText => LocalizationManager.Get("UI_QuickIntervalTitle");
-    public string Preset15MinText => LocalizationManager.Get("UI_Preset15Min");
-    public string Preset30MinText => LocalizationManager.Get("UI_Preset30Min");
-    public string Preset1HourText => LocalizationManager.Get("UI_Preset1Hour");
-    public string Preset2HourText => LocalizationManager.Get("UI_Preset2Hour");
-    public string Preset4HourText => LocalizationManager.Get("UI_Preset4Hour");
-    public string Preset24HourText => LocalizationManager.Get("UI_Preset24Hour");
-    public string MetadataSectionTitleText => LocalizationManager.Get("UI_MetadataSectionTitle");
-    public string SpotlightHelpText => LocalizationManager.Get("UI_SpotlightHelpText");
-    public string AppMetaHelpText => LocalizationManager.Get("UI_AppMetaHelpText");
-    public string CacheHelpText => LocalizationManager.Get("UI_CacheHelpText");
-    public string BlacklistSectionTitleText => LocalizationManager.Get("UI_BlacklistSectionTitle");
-    public string BlacklistHelpText => LocalizationManager.Get("UI_BlacklistHelpText");
-
-    // Bottom Sticky Bar
-    public string TrayActiveHintText => LocalizationManager.Get("UI_TrayActiveHint");
-    public string TrayActionHintText => LocalizationManager.Get("UI_TrayActionHint");
-
-    // Dynamic enhancements
-    public string TestSampleBtnText => LocalizationManager.Get("UI_TestSampleBtn");
-    public string FrequencySliderLabelText => LocalizationManager.Get("UI_FrequencySliderLabel");
-    public string NextCountdownText => LocalizationManager.Get("UI_NextCountdown");
-
-    // Wave 1C: navigation, preview, empty states & live video
-    public string NavLiveVideoText => LocalizationManager.Get("UI_NavLiveVideo");
-    public string QuickSampleTitleText => LocalizationManager.Get("UI_QuickSampleTitle");
-    public string QuickSampleDescText => LocalizationManager.Get("UI_QuickSampleDesc");
-    public string LoadingPreviewText => LocalizationManager.Get("UI_LoadingPreview");
-    public string RetryBtnText => LocalizationManager.Get("UI_RetryBtn");
-    public string EmptyMonitorsTitleText => LocalizationManager.Get("UI_EmptyMonitorsTitle");
-    public string EmptyMonitorsDescText => LocalizationManager.Get("UI_EmptyMonitorsDesc");
-    public string RefreshDisplaysBtnText => LocalizationManager.Get("UI_RefreshDisplaysBtn");
-    public string LiveVideoTitleText => LocalizationManager.Get("UI_LiveVideoTitle");
-    public string LiveVideoDescText => LocalizationManager.Get("UI_LiveVideoDesc");
-    public string LiveVideoFileLabelText => LocalizationManager.Get("UI_LiveVideoFileLabel");
-    public string LiveBrowseVideoBtnText => LocalizationManager.Get("UI_LiveBrowseVideoBtn");
-    public string LivePerfTitleText => LocalizationManager.Get("UI_LivePerfTitle");
-    public string LivePauseFullscreenText => LocalizationManager.Get("UI_LivePauseFullscreen");
-    public string LivePauseBatteryText => LocalizationManager.Get("UI_LivePauseBattery");
-    public string LiveVolumeLabelText => LocalizationManager.Get("UI_LiveVolumeLabel");
-
-    public void RefreshLocalizationProperties()
-    {
-        OnPropertyChanged(nameof(AppTitleText));
-        OnPropertyChanged(nameof(AppSubtitleText));
-        OnPropertyChanged(nameof(LanguageLabelText));
-        OnPropertyChanged(nameof(ModeSectionText));
-        OnPropertyChanged(nameof(ModeSyncedText));
-        OnPropertyChanged(nameof(ModePerMonitorText));
-        OnPropertyChanged(nameof(ModeSpanText));
-        OnPropertyChanged(nameof(ScaleLabelText));
-        OnPropertyChanged(nameof(SourceSectionText));
-        OnPropertyChanged(nameof(SourceBingText));
-        OnPropertyChanged(nameof(SourceRedditText));
-        OnPropertyChanged(nameof(SourceWallhavenText));
-        OnPropertyChanged(nameof(SourceNasaText));
-        OnPropertyChanged(nameof(SourceLocalText));
-        OnPropertyChanged(nameof(SourcePexelsText));
-        OnPropertyChanged(nameof(SourceUnsplashText));
-        OnPropertyChanged(nameof(RedditSubLabelText));
-        OnPropertyChanged(nameof(WallhavenQueryLabelText));
-        OnPropertyChanged(nameof(WallhavenApiKeyLabelText));
-        OnPropertyChanged(nameof(LocalFolderPathLabelText));
-        OnPropertyChanged(nameof(BrowseBtnText));
-        OnPropertyChanged(nameof(PexelsApiKeyLabelText));
-        OnPropertyChanged(nameof(PexelsQueryLabelText));
-        OnPropertyChanged(nameof(UnsplashQueryLabelText));
-        OnPropertyChanged(nameof(UnsplashApiKeyLabelText));
-        OnPropertyChanged(nameof(TopicModeLabelText));
-        OnPropertyChanged(nameof(TopicModeRandomText));
-        OnPropertyChanged(nameof(TopicModeSequentialText));
-        OnPropertyChanged(nameof(TopicHelpText));
-        OnPropertyChanged(nameof(ClearTopicsBtnText));
-        OnPropertyChanged(nameof(IntervalLabelText));
-        OnPropertyChanged(nameof(MinutesUnitText));
-        OnPropertyChanged(nameof(AutoStartText));
-        OnPropertyChanged(nameof(ShowWallpaperInfoOnDesktopText));
-        OnPropertyChanged(nameof(ShowWallpaperInfoInAppText));
-        OnPropertyChanged(nameof(FavoriteBtnText));
-        OnPropertyChanged(nameof(CacheSectionText));
-        OnPropertyChanged(nameof(MaxCachedImagesText));
-        OnPropertyChanged(nameof(ClearCacheOnExitText));
-        OnPropertyChanged(nameof(CurrentCacheUsageText));
-        OnPropertyChanged(nameof(ClearCacheNowBtnText));
-        OnPropertyChanged(nameof(OpenFavoritesFolderBtnText));
-        OnPropertyChanged(nameof(ClearBlacklistBtnText));
-        OnPropertyChanged(nameof(SaveBtnText));
-        OnPropertyChanged(nameof(BlacklistCountText));
-        OnPropertyChanged(nameof(CurrentWallpaperDetails));
-
-        // New properties
-        OnPropertyChanged(nameof(NavSourcesText));
-        OnPropertyChanged(nameof(NavDisplaysText));
-        OnPropertyChanged(nameof(NavSettingsText));
-        OnPropertyChanged(nameof(PexelsDefaultBadgeText));
-        OnPropertyChanged(nameof(PreviewPlaceholderText));
-        OnPropertyChanged(nameof(SavePictureBtnText));
-        OnPropertyChanged(nameof(ViewFileBtnText));
-        OnPropertyChanged(nameof(BlacklistBtnText));
-        OnPropertyChanged(nameof(SelectSourceTitleText));
-        OnPropertyChanged(nameof(CardTitlePexelsText));
-        OnPropertyChanged(nameof(CardTitleBingText));
-        OnPropertyChanged(nameof(CardTitleWallhavenText));
-        OnPropertyChanged(nameof(CardTitleNasaText));
-        OnPropertyChanged(nameof(CardTitleUnsplashText));
-        OnPropertyChanged(nameof(CardTitleRedditText));
-        OnPropertyChanged(nameof(CardTitleLocalText));
-        OnPropertyChanged(nameof(BadgeUltraHdText));
-        OnPropertyChanged(nameof(BadgeDailyText));
-        OnPropertyChanged(nameof(BadgeArtText));
-        OnPropertyChanged(nameof(BadgeSpaceText));
-        OnPropertyChanged(nameof(BadgeCommunityText));
-        OnPropertyChanged(nameof(BadgeOfflineText));
-        OnPropertyChanged(nameof(CardPexelsDescText));
-        OnPropertyChanged(nameof(CardBingDescText));
-        OnPropertyChanged(nameof(CardWallhavenDescText));
-        OnPropertyChanged(nameof(CardNasaDescText));
-        OnPropertyChanged(nameof(CardUnsplashDescText));
-        OnPropertyChanged(nameof(CardRedditDescText));
-        OnPropertyChanged(nameof(CardLocalDescText));
-        OnPropertyChanged(nameof(ConfigPexelsTitleText));
-        OnPropertyChanged(nameof(KeyValidText));
-        OnPropertyChanged(nameof(QuickTopicHintText));
-        OnPropertyChanged(nameof(PexelsKeyHelpText));
-        OnPropertyChanged(nameof(ConfigWallhavenTitleText));
-        OnPropertyChanged(nameof(ConfigRedditTitleText));
-        OnPropertyChanged(nameof(ConfigLocalTitleText));
-        OnPropertyChanged(nameof(ConfigUnsplashTitleText));
-        OnPropertyChanged(nameof(BingNoConfigHintText));
-        OnPropertyChanged(nameof(NasaNoConfigHintText));
-        OnPropertyChanged(nameof(ScaleFillText));
-        OnPropertyChanged(nameof(ScaleFitText));
-        OnPropertyChanged(nameof(ScaleStretchText));
-        OnPropertyChanged(nameof(ScaleCenterText));
-        OnPropertyChanged(nameof(ScaleTileText));
-        OnPropertyChanged(nameof(ScaleSpanText));
-        OnPropertyChanged(nameof(DetectedMonitorsTitleText));
-        OnPropertyChanged(nameof(ConnectedStatusText));
-        OnPropertyChanged(nameof(IntervalSectionTitleText));
-        OnPropertyChanged(nameof(QuickIntervalTitleText));
-        OnPropertyChanged(nameof(Preset15MinText));
-        OnPropertyChanged(nameof(Preset30MinText));
-        OnPropertyChanged(nameof(Preset1HourText));
-        OnPropertyChanged(nameof(Preset2HourText));
-        OnPropertyChanged(nameof(Preset4HourText));
-        OnPropertyChanged(nameof(Preset24HourText));
-        OnPropertyChanged(nameof(MetadataSectionTitleText));
-        OnPropertyChanged(nameof(SpotlightHelpText));
-        OnPropertyChanged(nameof(AppMetaHelpText));
-        OnPropertyChanged(nameof(CacheHelpText));
-        OnPropertyChanged(nameof(BlacklistSectionTitleText));
-        OnPropertyChanged(nameof(BlacklistHelpText));
-        OnPropertyChanged(nameof(TrayActiveHintText));
-        OnPropertyChanged(nameof(TrayActionHintText));
-        OnPropertyChanged(nameof(PerMonitorActiveBannerText));
-        OnPropertyChanged(nameof(SyncedActiveBannerText));
-        OnPropertyChanged(nameof(TestSampleBtnText));
-        OnPropertyChanged(nameof(FrequencySliderLabelText));
-        OnPropertyChanged(nameof(NextCountdownText));
-
-        OnPropertyChanged(nameof(NavLiveVideoText));
-        OnPropertyChanged(nameof(QuickSampleTitleText));
-        OnPropertyChanged(nameof(QuickSampleDescText));
-        OnPropertyChanged(nameof(LoadingPreviewText));
-        OnPropertyChanged(nameof(RetryBtnText));
-        OnPropertyChanged(nameof(EmptyMonitorsTitleText));
-        OnPropertyChanged(nameof(EmptyMonitorsDescText));
-        OnPropertyChanged(nameof(RefreshDisplaysBtnText));
-        OnPropertyChanged(nameof(LiveVideoTitleText));
-        OnPropertyChanged(nameof(LiveVideoDescText));
-        OnPropertyChanged(nameof(LiveVideoFileLabelText));
-        OnPropertyChanged(nameof(LiveBrowseVideoBtnText));
-        OnPropertyChanged(nameof(LivePerfTitleText));
-        OnPropertyChanged(nameof(LivePauseFullscreenText));
-        OnPropertyChanged(nameof(LivePauseBatteryText));
-        OnPropertyChanged(nameof(LiveVolumeLabelText));
-        OnPropertyChanged(nameof(LiveWallpaperActionBtnText));
-        OnPropertyChanged(nameof(LiveWallpaperStatusText));
-        OnPropertyChanged(nameof(ThemeToggleText));
-        OnPropertyChanged(nameof(ThemeToggleTooltipText));
-        OnPropertyChanged(nameof(PreviousBtnText));
-        OnPropertyChanged(nameof(PauseResumeBtnText));
-        UpdateCountdownText();
-
-        foreach (var mon in Monitors)
-        {
-            mon.RefreshLocalization();
-        }
-
-        if (!IsChangingWallpaper)
-        {
-            ChangeNowButtonText = LocalizationManager.Get("UI_ChangeNowBtn");
-        }
-
-        UpdateProviderDescription();
-    }
-
-    #endregion
-
-    private void UpdateProviderDescription()
-    {
-        ProviderDescription = SourceType.ToLowerInvariant() switch
-        {
-            "reddit" => LocalizationManager.Get("UI_RedditDesc"),
-            "wallhaven" => LocalizationManager.Get("UI_WallhavenDesc"),
-            "nasa" or "apod" => LocalizationManager.Get("UI_NasaDesc"),
-            "local" => LocalizationManager.Get("UI_LocalDesc"),
-            "pexels" => LocalizationManager.Get("UI_PexelsDesc"),
-            "unsplash" => LocalizationManager.Get("UI_UnsplashDesc"),
-            _ => LocalizationManager.Get("UI_BingDesc")
-        };
-    }
-
-    private void LoadFromSettings()
-    {
-        Language = string.IsNullOrWhiteSpace(_settings.Language) ? "bilingual" : _settings.Language;
-        Mode = _settings.Mode;
-        Scale = _settings.Scale;
-        IntervalMinutes = Math.Max(1, _settings.IntervalMinutes);
-        AutoStart = _settings.AutoStart;
-        ShowWallpaperInfoOnDesktop = _settings.ShowWallpaperInfoOnDesktop;
-        ShowWallpaperInfoInApp = _settings.ShowWallpaperInfoInApp;
-        MaxCachedImages = _settings.MaxCachedImages;
-        ClearCacheOnExit = _settings.ClearCacheOnExit;
-        RefreshCacheStats();
-
-        var source = _settings.GlobalSource;
-        SourceType = string.IsNullOrWhiteSpace(source.Type) ? "Pexels" : source.Type;
-        RedditSubreddit = string.IsNullOrWhiteSpace(source.RedditSubreddit) ? "wallpapers" : source.RedditSubreddit;
-        WallhavenQuery = string.IsNullOrWhiteSpace(source.WallhavenQuery) ? "nature" : source.WallhavenQuery;
-        WallhavenApiKey = source.WallhavenApiKey ?? string.Empty;
-        LocalFolderPath = source.LocalFolderPath ?? string.Empty;
-        PexelsApiKey = string.IsNullOrWhiteSpace(source.PexelsApiKey) ? ProviderConfig.DefaultPexelsApiKey : source.PexelsApiKey;
-        PexelsQuery = string.IsNullOrWhiteSpace(source.PexelsQuery) ? "nature" : source.PexelsQuery;
-        TopicMode = source.TopicMode;
-        UnsplashQuery = string.IsNullOrWhiteSpace(source.UnsplashQuery) ? "landscape" : source.UnsplashQuery;
-        UnsplashApiKey = source.UnsplashApiKey ?? string.Empty;
-
-        LoadMonitors();
-
-        BlacklistCount = BlacklistManager.Instance.Count;
-        CurrentWallpaperPath = _scheduler.GetCurrentActiveWallpaperPath();
-
-        RefreshLocalizationProperties();
-    }
-
-    private void LoadMonitors()
-    {
-        Monitors.Clear();
-        var currentMonitors = WallpaperManager.GetMonitors();
-        foreach (var m in currentMonitors)
-        {
-            var saved = _settings.Monitors.FirstOrDefault(x =>
-                (!string.IsNullOrEmpty(x.MonitorId) && x.MonitorId == m.MonitorId) ||
-                (!string.IsNullOrEmpty(x.DeviceName) && x.DeviceName == m.DeviceName));
-
-            var vm = new MonitorItemViewModel(m, saved, _scheduler, _settings, (msg, sev) => ShowToast(msg, sev));
-            Monitors.Add(vm);
-        }
-
-        OnPropertyChanged(nameof(HasMonitors));
-    }
-
-    private void SaveToSettings()
-    {
-        _settings.Language = Language;
-        _settings.Theme = Theme;
-        _settings.Mode = Mode;
-        _settings.Scale = Scale;
-        _settings.IntervalMinutes = Math.Max(1, IntervalMinutes);
-        _settings.AutoStart = AutoStart;
-        _settings.ShowWallpaperInfoOnDesktop = ShowWallpaperInfoOnDesktop;
-        _settings.ShowWallpaperInfoInApp = ShowWallpaperInfoInApp;
-        _settings.MaxCachedImages = MaxCachedImages;
-        _settings.ClearCacheOnExit = ClearCacheOnExit;
-
-        _settings.GlobalSource.Type = SourceType;
-        _settings.GlobalSource.RedditSubreddit = string.IsNullOrWhiteSpace(RedditSubreddit) ? "wallpapers" : RedditSubreddit.Trim();
-        _settings.GlobalSource.WallhavenQuery = string.IsNullOrWhiteSpace(WallhavenQuery) ? "nature" : WallhavenQuery.Trim();
-        _settings.GlobalSource.WallhavenApiKey = WallhavenApiKey.Trim();
-        _settings.GlobalSource.LocalFolderPath = LocalFolderPath.Trim();
-        _settings.GlobalSource.PexelsApiKey = string.IsNullOrWhiteSpace(PexelsApiKey) ? ProviderConfig.DefaultPexelsApiKey : PexelsApiKey.Trim();
-        _settings.GlobalSource.PexelsQuery = string.IsNullOrWhiteSpace(PexelsQuery) ? "nature" : PexelsQuery.Trim();
-        _settings.GlobalSource.TopicMode = TopicMode;
-        _settings.GlobalSource.UnsplashQuery = string.IsNullOrWhiteSpace(UnsplashQuery) ? "landscape" : UnsplashQuery.Trim();
-        _settings.GlobalSource.UnsplashApiKey = UnsplashApiKey.Trim();
-
-        foreach (var m in Monitors)
-        {
-            m.SaveToSettingsConfig();
-        }
-    }
-
-    private void BrowseFolder()
-    {
-        using var dialog = new FolderBrowserDialog();
-        if (dialog.ShowDialog() == DialogResult.OK)
-        {
-            LocalFolderPath = dialog.SelectedPath;
-        }
-    }
-
-    private void ClearBlacklist()
-    {
-        var confirmMsg = LocalizationManager.Get("Msg_ClearBlacklistConfirm");
-        var result = System.Windows.MessageBox.Show(confirmMsg, "ZWall", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (result == MessageBoxResult.Yes)
-        {
-            BlacklistManager.Instance.Clear();
-            BlacklistCount = BlacklistManager.Instance.Count;
-            ShowToast(LocalizationManager.Get("Msg_ClearBlacklistDone"), "Success");
-        }
-    }
-
-    private void SaveCurrentPictureAs()
-    {
-        var currentImg = _scheduler.GetCurrentActiveWallpaperPath();
-        if (string.IsNullOrEmpty(currentImg) || !File.Exists(currentImg))
-        {
-            ShowToast(LocalizationManager.Get("Msg_NoWallpaperToSave"), "Warning");
-            return;
-        }
-
-        var saveDialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "Save Wallpaper As",
-            Filter = "JPEG Image (*.jpg)|*.jpg|PNG Image (*.png)|*.png|All Files (*.*)|*.*",
-            FileName = $"Wallpaper_{DateTime.Now:yyyyMMdd_HHmmss}.jpg",
-            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)
-        };
-
-        if (saveDialog.ShowDialog() == true)
-        {
-            try
-            {
-                File.Copy(currentImg, saveDialog.FileName, true);
-                ShowToast("Đã lưu hình nền vào máy thành công.", "Success");
-            }
-            catch (Exception ex)
-            {
-                ShowToast($"Không thể lưu ảnh: {ex.Message}", "Error");
-            }
-        }
-    }
-
-    private void OpenCurrentInExplorer()
-    {
-        var currentImg = _scheduler.GetCurrentActiveWallpaperPath();
-        if (!string.IsNullOrEmpty(currentImg) && File.Exists(currentImg))
-        {
-            try
-            {
-                Process.Start("explorer.exe", $"/select,\"{currentImg}\"");
-            }
-            catch { }
-        }
-        else
-        {
-            TrayIconService.OpenCacheFolder();
-        }
-    }
-
-    private void RefreshCacheStats()
-    {
-        var stats = CacheManager.GetCacheStats();
-        CacheUsageText = stats.FormattedText;
-    }
-
-    private void AddToFavorites()
-    {
-        var currentImg = _scheduler.GetCurrentActiveWallpaperPath();
-        if (string.IsNullOrEmpty(currentImg) || !File.Exists(currentImg))
-        {
-            ShowToast(LocalizationManager.Get("Msg_NoWallpaperToSave"), "Warning");
-            return;
-        }
-
-        var meta = WallpaperMetadataManager.Instance.GetMetadata(currentImg);
-        var savedPath = CacheManager.SaveToFavorites(currentImg, meta, _settings.GetEffectiveFavoritesFolder());
-        if (!string.IsNullOrEmpty(savedPath))
-        {
-            ShowToast($"{LocalizationManager.Get("Msg_FavoriteSaved")}: {Path.GetFileName(savedPath)}", "Success");
-        }
-        else
-        {
-            ShowToast("Không thể lưu ảnh vào mục Yêu thích.", "Error");
-        }
-    }
-
-    private void ClearCacheNow()
-    {
-        var activeFiles = _scheduler.CurrentWallpapers.Values.ToList();
-        int deleted = CacheManager.ClearAllCache(activeFiles);
-        RefreshCacheStats();
-        ShowToast($"{LocalizationManager.Get("Msg_CacheCleared")} ({deleted} files)", "Success");
-    }
-
-    private void OpenFavoritesFolder()
-    {
-        try
-        {
-            var folder = _settings.GetEffectiveFavoritesFolder();
-            if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
-            Process.Start(new ProcessStartInfo("explorer.exe", folder) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            ShowToast($"Không thể mở thư mục: {ex.Message}", "Error");
-        }
-    }
-
-    private async Task BlacklistCurrentAsync()
-    {
-        await _scheduler.BlacklistCurrentAsync();
-        CurrentWallpaperPath = _scheduler.GetCurrentActiveWallpaperPath();
-        BlacklistCount = BlacklistManager.Instance.Count;
-        CanGoBack = _scheduler.History.CanGoBack;
-        ShowToast(LocalizationManager.Get("Msg_BlacklistApplied"), "Info");
-    }
-
-    private ProviderConfig BuildCurrentProviderConfig()
-    {
-        return new ProviderConfig
-        {
-            Type = SourceType,
-            RedditSubreddit = string.IsNullOrWhiteSpace(RedditSubreddit) ? "wallpapers" : RedditSubreddit.Trim(),
-            WallhavenQuery = string.IsNullOrWhiteSpace(WallhavenQuery) ? "nature" : WallhavenQuery.Trim(),
-            WallhavenApiKey = WallhavenApiKey.Trim(),
-            LocalFolderPath = LocalFolderPath.Trim(),
-            PexelsApiKey = string.IsNullOrWhiteSpace(PexelsApiKey) ? ProviderConfig.DefaultPexelsApiKey : PexelsApiKey.Trim(),
-            PexelsQuery = string.IsNullOrWhiteSpace(PexelsQuery) ? "nature" : PexelsQuery.Trim(),
-            TopicMode = TopicMode,
-            UnsplashQuery = string.IsNullOrWhiteSpace(UnsplashQuery) ? "landscape" : UnsplashQuery.Trim(),
-            UnsplashApiKey = UnsplashApiKey.Trim()
-        };
-    }
-
-    private async Task TestSampleAsync()
-    {
-        if (IsChangingWallpaper) return;
-
-        try
-        {
-            IsChangingWallpaper = true;
-            ShowToast(LocalizationManager.Get("Msg_FetchingSample"), "Info");
-
-            var config = BuildCurrentProviderConfig();
-            var samplePath = await _scheduler.FetchSampleImageAsync(config);
-
-            if (!string.IsNullOrEmpty(samplePath) && File.Exists(samplePath))
-            {
-                CurrentWallpaperPath = samplePath;
-                ShowToast(LocalizationManager.Get("UI_TestSampleSuccess"), "Success");
-            }
-            else
-            {
-                ShowToast(LocalizationManager.Get("Msg_SampleFailed"), "Warning", retryAction: TestSampleAsync);
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowToast($"{LocalizationManager.Get("Msg_SampleFailed")} ({ex.Message})", "Error", retryAction: TestSampleAsync);
-        }
-        finally
-        {
-            IsChangingWallpaper = false;
-        }
-    }
-
-    private void UpdateCountdownText()
-    {
-        if (IsPaused)
-        {
-            NextSwitchCountdownText = LocalizationManager.Get("UI_PausedStatus");
-            return;
-        }
-
-        var remaining = _scheduler.GetRemainingTime();
-        if (remaining <= TimeSpan.Zero)
-        {
-            NextSwitchCountdownText = LocalizationManager.Get("UI_SwitchingSoon");
-        }
-        else if (remaining.TotalHours >= 1)
-        {
-            NextSwitchCountdownText = $"{LocalizationManager.Get("UI_NextCountdown")} {(int)remaining.TotalHours}h {remaining.Minutes:D2}m {remaining.Seconds:D2}s";
-        }
-        else
-        {
-            NextSwitchCountdownText = $"{LocalizationManager.Get("UI_NextCountdown")} {remaining.Minutes}m {remaining.Seconds:D2}s";
-        }
-    }
-
-    private async Task ChangeWallpaperNowAsync()
-    {
-        if (IsChangingWallpaper) return;
-
-        try
-        {
-            IsChangingWallpaper = true;
-            SaveToSettings();
-            _scheduler.UpdateSettings(_settings);
-
-            bool success = await _scheduler.ChangeWallpaperAsync();
-            if (success)
-            {
-                CurrentWallpaperPath = _scheduler.GetCurrentActiveWallpaperPath();
-                var meta = WallpaperMetadataManager.Instance.GetMetadata(CurrentWallpaperPath);
-                if (ShowWallpaperInfoInApp && meta != null && !string.IsNullOrWhiteSpace(meta.Title))
-                {
-                    string authorPart = !string.IsNullOrWhiteSpace(meta.Author) ? $" • {meta.Author}" : "";
-                    ShowToast($"Đã đổi ảnh: {meta.DisplayTitle}{authorPart}", "Success");
-                }
-                else
-                {
-                    ShowToast(LocalizationManager.Get("Msg_ChangeSuccess"), "Success");
-                }
-            }
-            else
-            {
-                ShowToast(LocalizationManager.Get("Msg_ChangeFailed"), "Warning", retryAction: ChangeWallpaperNowAsync);
-            }
-        }
-        catch (Exception ex)
-        {
-            ShowToast($"{LocalizationManager.Get("Msg_ChangeFailed")} ({ex.Message})", "Error", retryAction: ChangeWallpaperNowAsync);
-        }
-        finally
-        {
-            IsChangingWallpaper = false;
-        }
-    }
-
-    private void SaveSettings()
-    {
-        if (IntervalMinutes <= 0)
-        {
-            ShowToast(LocalizationManager.Get("Msg_PositiveIntervalRequired"), "Warning");
-            return;
-        }
-
-        SaveToSettings();
-        ManageAutoStart(_settings.AutoStart);
-
-        _settings.Save();
-        _scheduler.UpdateSettings(_settings);
-        _scheduler.Start();
-
-        ShowToast(LocalizationManager.Get("Msg_SaveSuccess"), "Success");
-    }
-
-    private static void ManageAutoStart(bool enable)
-    {
-        try
-        {
-            using var rk = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true);
-            if (rk == null) return;
-
-            const string appName = "ZWall";
-            var processPath = Environment.ProcessPath;
-
-            if (string.IsNullOrEmpty(processPath)) return;
-
-            if (enable)
-            {
-                rk.SetValue(appName, $"\"{processPath}\" --hidden");
-            }
-            else
-            {
-                rk.DeleteValue(appName, false);
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[AutoStart] Error configuring registry: {ex.Message}");
-        }
-    }
 }

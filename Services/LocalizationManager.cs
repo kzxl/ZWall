@@ -248,6 +248,22 @@ public static class LocalizationManager
         { "Msg_LiveAttachFailed", ("Could not attach video window to desktop WorkerW.", "Không thể gắn cửa sổ video vào Desktop WorkerW.") },
         { "Msg_BlacklistApplied", ("Image blocked and replaced with a new wallpaper.", "Đã chặn ảnh hiện tại và chuyển sang ảnh mới.") },
         { "Msg_PositiveIntervalRequired", ("Interval must be greater than zero minutes.", "Tần suất đổi ảnh phải là số phút lớn hơn 0.") },
+        { "Msg_MonitorChanged", ("Updated wallpaper on display {0}.", "Đã đổi ảnh màn hình {0}.") },
+        { "Msg_MonitorChangeFailed", ("Could not update wallpaper on display {0}.", "Không thể đổi ảnh màn hình {0}.") },
+        { "Msg_SaveFailed", ("Could not save image: {0}", "Không thể lưu ảnh: {0}") },
+        { "Msg_FavoriteFailed", ("Could not save image to Favorites.", "Không thể lưu ảnh vào mục Yêu thích.") },
+        { "Msg_OpenFolderFailed", ("Could not open folder: {0}", "Không thể mở thư mục: {0}") },
+        { "Msg_IntervalUpdated", ("Switch interval set to {0} min.", "Tần suất đổi ảnh: {0} phút.") },
+        { "Msg_TopicUpdated", ("{0}: {1}", "{0}: {1}") },
+        { "Msg_ImageSaved", ("Wallpaper saved.", "Đã lưu hình nền.") },
+
+        // Shared UI chrome & preview details
+        { "UI_CloseBtn", ("Close", "Đóng") },
+        { "UI_NoWallpaperTitle", ("No wallpaper yet", "Chưa có hình nền") },
+        { "UI_WaitingAutoSwitch", ("Waiting for automatic switch...", "Đang chờ đổi ảnh tự động...") },
+        { "UI_DetailsFormat", ("Source: {0} | Size: {1:F1} KB | Updated: {2:HH:mm:ss}", "Nguồn: {0} | Kích thước: {1:F1} KB | Cập nhật: {2:HH:mm:ss}") },
+        { "UI_DetailsSourceOnly", ("Source: {0}", "Nguồn: {0}") },
+        { "UI_MonitorPrefix", ("Display", "Màn hình") },
     };
 
     public static string Get(string key)
