@@ -63,6 +63,7 @@ public class AppSettings
     public int IntervalMinutes { get; set; } = 15;
     public bool AutoStart { get; set; } = true;
     public string Language { get; set; } = "vi"; // "vi", "en", "bilingual"
+    public string Theme { get; set; } = "obsidian_dark"; // "obsidian_dark", "clean_light"
     public bool ShowWallpaperInfoOnDesktop { get; set; } = false; // Hiển thị tên ảnh và tác giả ở góc desktop
     public bool ShowWallpaperInfoInApp { get; set; } = true;      // Hiển thị tên ảnh và tác giả trong app & toast
     public int MaxCachedImages { get; set; } = 5;                 // Giới hạn số lượng ảnh tạm cuốn chiếu (FIFO)
