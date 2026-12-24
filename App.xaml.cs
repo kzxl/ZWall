@@ -3,10 +3,12 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
+using System.Windows.Media;
 using ZWall.Models;
 using ZWall.Services;
 using ZWall.ViewModels;
 using Application = System.Windows.Application;
+using Color = System.Windows.Media.Color;
 using MessageBox = System.Windows.MessageBox;
 
 namespace ZWall;
@@ -19,6 +21,7 @@ public partial class App : Application
     private Scheduler? _scheduler;
     private MainWindow? _mainWindow;
     private AppSettings _settings = new();
+    private readonly LiveWallpaperService _liveWallpaperService = new();
 
     [DllImport("kernel32.dll")]
     private static extern bool SetProcessWorkingSetSize(IntPtr proc, int min, int max);
@@ -53,9 +56,13 @@ public partial class App : Application
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        // Initialize ZeroUI Standard Theme Engine & Control Styles
+        // 2. Load Settings first so the saved theme is honored on startup
+        _settings = AppSettings.Load();
+        string activeSkin = NormalizeTheme(_settings.Theme);
+        _settings.Theme = activeSkin;
+
         ZeroUI.Core.Theme.ZeroSkinManager.ResetToDefaults();
-        ZeroUI.Wpf.Theme.ZeroThemeEngine.Initialize(this, "obsidian_dark");
+        ZeroUI.Wpf.Theme.ZeroThemeEngine.Initialize(this, activeSkin);
         ZeroUI.Wpf.Theme.ZeroWpfStyles.ApplyStyles(this);
         SyncZeroUiTokens();
 
@@ -64,8 +71,6 @@ public partial class App : Application
             Dispatcher.BeginInvoke(new Action(SyncZeroUiTokens));
         };
 
-        // 2. Load Settings & Localization
-        _settings = AppSettings.Load();
         UpdateAppLanguage(_settings.Language);
 
         _scheduler = new Scheduler(_settings);
@@ -148,28 +153,141 @@ public partial class App : Application
         catch { }
     }
 
+    private static string NormalizeTheme(string? theme)
+    {
+        return string.Equals(theme, "clean_light", StringComparison.OrdinalIgnoreCase)
+            ? "clean_light"
+            : "obsidian_dark";
+    }
+
+    public void ApplyTheme(string themeName)
+    {
+        ZeroUI.Wpf.Theme.ZeroThemeEngine.ApplySkin(NormalizeTheme(themeName));
+        SyncZeroUiTokens();
+    }
+
     private void SyncZeroUiTokens()
     {
-        Resources["BrushBgDark"] = Resources["ZeroUI.BgPrimary"];
-        Resources["BrushBgCard"] = Resources["ZeroUI.BgCard"];
-        Resources["BrushBgCardElevated"] = Resources["ZeroUI.BgActive"];
-        Resources["BrushBgInput"] = Resources["ZeroUI.BgInput"];
-        Resources["BrushBgHover"] = Resources["ZeroUI.BgHover"];
-        Resources["BrushBorderDefault"] = Resources["ZeroUI.BorderDefault"];
-        Resources["BrushBorderSubtle"] = Resources["ZeroUI.BorderSubtle"];
-        Resources["BrushPrimaryAccent"] = Resources["ZeroUI.PrimaryAccent"];
-        Resources["BrushPrimaryAccentDark"] = Resources["ZeroUI.PrimaryAccentDark"];
-        Resources["BrushSecondaryAccent"] = Resources["ZeroUI.SecondaryAccent"];
-        Resources["BrushTextPrimary"] = Resources["ZeroUI.TextPrimary"];
-        Resources["BrushTextSecondary"] = Resources["ZeroUI.TextSecondary"];
-        Resources["BrushTextMuted"] = Resources["ZeroUI.TextMuted"];
-        Resources["BrushDangerAccent"] = Resources["ZeroUI.DangerAccent"];
-        Resources["BrushSuccessAccent"] = Resources["ZeroUI.SuccessAccent"];
-        Resources["BrushWarningAccent"] = Resources["ZeroUI.WarningAccent"];
+        // Neutrals
+        Color bgPrimary = GetZeroColor("ZeroUI.BgPrimary", Colors.Black);
+        Color bgCard = GetZeroColor("ZeroUI.BgCard", bgPrimary);
+        Color bgActive = GetZeroColor("ZeroUI.BgActive", bgCard);
+        Color bgInput = GetZeroColor("ZeroUI.BgInput", bgCard);
+        Color bgHover = GetZeroColor("ZeroUI.BgHover", bgActive);
+        Color bgMedia = GetZeroColor("ZeroUI.BgDarker", bgPrimary);
+        Color borderDefault = GetZeroColor("ZeroUI.BorderDefault", bgHover);
+        Color borderSubtle = GetZeroColor("ZeroUI.BorderSubtle", borderDefault);
+        Color borderStrong = GetZeroColor("ZeroUI.BorderHover", GetZeroColor("ZeroUI.BorderFocus", borderDefault));
+
+        SetBrush("BrushBgDark", bgPrimary);
+        SetBrush("BrushBgCard", bgCard);
+        SetBrush("BrushBgCardElevated", bgActive);
+        SetBrush("BrushBgInput", bgInput);
+        SetBrush("BrushBgHover", bgHover);
+        SetBrush("BrushBgMedia", bgMedia);
+        SetBrush("BrushBorderDefault", borderDefault);
+        SetBrush("BrushBorderSubtle", borderSubtle);
+        SetBrush("BrushBorderStrong", borderStrong);
+
+        // Text
+        Color textPrimary = GetZeroColor("ZeroUI.TextPrimary", Colors.White);
+        Color textSecondary = GetZeroColor("ZeroUI.TextSecondary", textPrimary);
+        Color textMuted = GetZeroColor("ZeroUI.TextMuted", textSecondary);
+        SetBrush("BrushTextPrimary", textPrimary);
+        SetBrush("BrushTextSecondary", textSecondary);
+        SetBrush("BrushTextMuted", textMuted);
+
+        // Accents
+        Color accent = GetZeroColor("ZeroUI.PrimaryAccent", textPrimary);
+        Color accentDark = GetZeroColor("ZeroUI.PrimaryAccentDark", accent);
+        Color secondaryAccent = GetZeroColor("ZeroUI.SecondaryAccent", accent);
+        SetBrush("BrushPrimaryAccent", accent);
+        SetBrush("BrushPrimaryAccentDark", accentDark);
+        SetBrush("BrushSecondaryAccent", secondaryAccent);
+
+        // Flat primary button tokens
+        if (ZeroUI.Wpf.Theme.ZeroThemeEngine.IsDark)
+        {
+            SetBrush("BrushPrimaryFill", Blend(accent, bgCard, 0.22));
+            SetBrush("BrushPrimaryFillHover", Blend(accent, bgCard, 0.32));
+            SetBrush("BrushPrimaryBorder", accent);
+            SetBrush("BrushTextOnPrimary", textPrimary);
+        }
+        else
+        {
+            SetBrush("BrushPrimaryFill", accent);
+            SetBrush("BrushPrimaryFillHover", accentDark);
+            SetBrush("BrushPrimaryBorder", accent);
+            SetBrush("BrushTextOnPrimary", PickContrastText(accent, textPrimary));
+        }
+
+        // Semantic triplets
+        SetSemanticTokens("Success", GetZeroColor("ZeroUI.SuccessAccent", accent), bgCard);
+        SetSemanticTokens("Info", GetZeroColor("ZeroUI.InfoAccent", accent), bgCard);
+        SetSemanticTokens("Warning", GetZeroColor("ZeroUI.WarningAccent", accent), bgCard);
+        SetSemanticTokens("Danger", GetZeroColor("ZeroUI.DangerAccent", accent), bgCard);
+    }
+
+    private void SetSemanticTokens(string state, Color stateColor, Color bgCard)
+    {
+        SetBrush($"Brush{state}Accent", stateColor);
+        SetBrush($"Brush{state}Fg", stateColor);
+        SetBrush($"Brush{state}Bg", Blend(stateColor, bgCard, 0.14));
+        SetBrush($"Brush{state}Border", Color.FromArgb(72, stateColor.R, stateColor.G, stateColor.B));
+    }
+
+    private Color GetZeroColor(string key, Color fallback)
+    {
+        return TryFindResource(key) switch
+        {
+            SolidColorBrush brush => brush.Color,
+            Color color => color,
+            _ => fallback
+        };
+    }
+
+    private void SetBrush(string key, Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        Resources[key] = brush;
+    }
+
+    private static Color Blend(Color foreground, Color background, double amount)
+    {
+        byte Mix(byte fg, byte bg) => (byte)Math.Round(bg + (fg - bg) * amount);
+        return Color.FromArgb(255, Mix(foreground.R, background.R), Mix(foreground.G, background.G), Mix(foreground.B, background.B));
+    }
+
+    private static Color PickContrastText(Color background, Color textPrimary)
+    {
+        double whiteContrast = ContrastRatio(Colors.White, background);
+        if (whiteContrast >= 4.5) return Colors.White;
+
+        double textContrast = ContrastRatio(textPrimary, background);
+        return textContrast >= whiteContrast ? textPrimary : Colors.White;
+    }
+
+    private static double ContrastRatio(Color a, Color b)
+    {
+        double la = RelativeLuminance(a);
+        double lb = RelativeLuminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
+    private static double RelativeLuminance(Color c)
+    {
+        static double Channel(byte v)
+        {
+            double s = v / 255.0;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
     }
 
     public void ExitApplication()
     {
+        _liveWallpaperService.Stop();
         _scheduler?.Stop();
         _scheduler?.Dispose();
 
