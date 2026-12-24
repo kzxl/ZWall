@@ -1,0 +1,145 @@
+<UserControl x:Class="ZWall.Views.SettingsTabView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+
+        <!-- Card 1: Schedule & Startup -->
+        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="{Binding IntervalSectionTitleText}" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,0,0,12"/>
+
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="180"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding IntervalLabelText}" VerticalAlignment="Center"
+                               Foreground="{DynamicResource BrushTextSecondary}"/>
+                    <TextBox Grid.Column="1"
+                             Text="{Binding IntervalMinutes, UpdateSourceTrigger=PropertyChanged}"
+                             Width="88" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                             FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                    <TextBlock Grid.Column="2" Text="{Binding MinutesUnitText}" VerticalAlignment="Center"
+                               Margin="8,0,0,0" Foreground="{DynamicResource BrushTextSecondary}"/>
+                </Grid>
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="180"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding FrequencySliderLabelText}" VerticalAlignment="Center"
+                               Foreground="{DynamicResource BrushTextSecondary}"/>
+                    <Slider Grid.Column="1" Minimum="1" Maximum="1440"
+                            Value="{Binding IntervalMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            SmallChange="5" LargeChange="15" TickFrequency="60"
+                            VerticalAlignment="Center"/>
+                </Grid>
+
+                <TextBlock Text="{Binding QuickIntervalTitleText}" Style="{StaticResource MutedCaptionTextStyle}"
+                           FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <WrapPanel Margin="0,0,0,12">
+                    <Button Content="{Binding Preset15MinText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="15"/>
+                    <Button Content="{Binding Preset30MinText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="30"/>
+                    <Button Content="{Binding Preset1HourText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="60"/>
+                    <Button Content="{Binding Preset2HourText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="120"/>
+                    <Button Content="{Binding Preset4HourText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="240"/>
+                    <Button Content="{Binding Preset24HourText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="1440"/>
+                </WrapPanel>
+
+                <CheckBox Content="{Binding AutoStartText}" IsChecked="{Binding AutoStart, Mode=TwoWay}" FontSize="12.5"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 2: Photo Metadata -->
+        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="{Binding MetadataSectionTitleText}" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,0,0,12"/>
+
+                <CheckBox Content="{Binding ShowWallpaperInfoOnDesktopText}"
+                          IsChecked="{Binding ShowWallpaperInfoOnDesktop, Mode=TwoWay}" FontSize="12.5"/>
+                <TextBlock Text="{Binding SpotlightHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                           TextWrapping="Wrap" Margin="24,2,0,12"/>
+
+                <CheckBox Content="{Binding ShowWallpaperInfoInAppText}"
+                          IsChecked="{Binding ShowWallpaperInfoInApp, Mode=TwoWay}" FontSize="12.5"/>
+                <TextBlock Text="{Binding AppMetaHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                           TextWrapping="Wrap" Margin="24,2,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 3: Cache & Storage -->
+        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="{Binding CacheSectionText}" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,0,0,12"/>
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                        <TextBlock Text="{Binding MaxCachedImagesText}" Foreground="{DynamicResource BrushTextPrimary}"/>
+                        <TextBlock Text="{Binding CacheHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                                   TextWrapping="Wrap" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding CacheLimitOptions}"
+                              SelectedItem="{Binding MaxCachedImages, Mode=TwoWay}"
+                              Width="120" VerticalAlignment="Center"/>
+                </Grid>
+
+                <CheckBox Content="{Binding ClearCacheOnExitText}"
+                          IsChecked="{Binding ClearCacheOnExit, Mode=TwoWay}"
+                          FontSize="12.5" Margin="0,0,0,12"/>
+
+                <Border Background="{DynamicResource BrushBgInput}"
+                        BorderBrush="{DynamicResource BrushBorderSubtle}"
+                        BorderThickness="1" CornerRadius="6" Padding="12,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding CurrentCacheUsageText}" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource BrushTextSecondary}"/>
+                            <TextBlock Text="{Binding CacheUsageText}" Style="{StaticResource TabularTextStyle}"
+                                       Foreground="{DynamicResource BrushSuccessFg}"
+                                       FontWeight="SemiBold" FontSize="13.5"
+                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="{Binding ClearCacheNowBtnText}" Command="{Binding ClearCacheNowCommand}"
+                                    Style="{StaticResource SecondaryButton}" Padding="10,4" FontSize="12"/>
+                            <Button Content="{Binding OpenFavoritesFolderBtnText}" Command="{Binding OpenFavoritesFolderCommand}"
+                                    Style="{StaticResource SecondaryButton}" Padding="10,4" FontSize="12" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 4: Blacklist Management -->
+        <Border Style="{StaticResource CardBorderStyle}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <TextBlock Text="{Binding BlacklistSectionTitleText}" Style="{StaticResource SectionHeaderTextStyle}"
+                               Foreground="{DynamicResource BrushDangerFg}" Margin="0,0,0,6"/>
+                    <TextBlock Text="{Binding BlacklistCountText}" Style="{StaticResource TabularTextStyle}"
+                               Foreground="{DynamicResource BrushTextPrimary}" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding BlacklistHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="{Binding ClearBlacklistBtnText}"
+                        Command="{Binding ClearBlacklistCommand}"
+                        Style="{StaticResource DangerButton}"
+                        MinWidth="160" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>
