@@ -14,7 +14,8 @@
   <img src="https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=flat-square&logo=windows" alt="Windows x64" />
   <img src="https://img.shields.io/badge/Distribution-Standalone%20Single--File-2ea44f?style=flat-square" alt="Distribution: Standalone Single-File" />
   <img src="https://img.shields.io/badge/.NET-10.0%20WPF-512BD4?style=flat-square&logo=dotnet" alt=".NET 10.0 WPF" />
-  <img src="https://img.shields.io/badge/UI-ZeroUI%20Dark%20Theme-6366F1?style=flat-square" alt="ZeroUI Dark Theme" />
+  <img src="https://img.shields.io/badge/UI-Dark%20%2F%20Light%20Theme-6366F1?style=flat-square" alt="Dark / Light Theme" />
+  <img src="https://img.shields.io/badge/Dependencies-None-2ea44f?style=flat-square" alt="No NuGet dependencies" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License" />
 </p>
 
@@ -30,12 +31,12 @@
 ## 🌟 Key Features
 
 - 🎨 **7 Rich Wallpaper Sources**:
-  - **Pexels API**: Hand-curated professional photography tagged by themes (*nature, cyberpunk, architecture, minimal, space, ocean*). Pre-configured ready-to-use API key included.
+  - **Pexels API**: Hand-curated professional photography tagged by themes (*nature, cyberpunk, architecture, minimal, space, ocean*). Requires a free API key from [pexels.com/api](https://www.pexels.com/api/).
   - **Bing Daily 4K**: Official Microsoft Bing daily high-resolution landscape photography.
   - **Wallhaven**: World's leading repository for high-resolution 2K/4K/8K anime, digital art, cyberpunk, and fantasy artwork.
   - **NASA APOD**: Astronomy Picture of the Day from Hubble and James Webb Space Telescopes with deep space annotations.
   - **Unsplash Photos**: Stunning real-world high-resolution photography from global contributors.
-  - **Reddit Wallpapers**: Top upvoted submissions from `r/wallpapers`, `r/EarthPorn`, `r/spaceporn`, `r/AnimeWallpaper`, and custom subreddits.
+  - **Reddit Wallpapers**: Top upvoted submissions from `r/wallpapers`, `r/EarthPorn`, `r/spaceporn`, `r/AnimeWallpaper`, and custom subreddits. Add a Reddit "installed app" client ID ([reddit.com/prefs/apps](https://www.reddit.com/prefs/apps)) to avoid anonymous-request blocks.
   - **Local Folder**: Randomize and loop your own personal photo library with multi-format support (`.jpg`, `.jpeg`, `.png`, `.webp`, `.bmp`).
 
 - 🖥️ **Per-Monitor Multi-Display Topology**:
@@ -60,6 +61,10 @@
   - FIFO auto-purging cache prevents disk clutter while enabling smooth offline rotations.
   - 1-click **Add to Favorites** copies full-resolution images into your dedicated collection.
   - Blacklist capability ensures unwanted wallpapers never appear again.
+
+- 🔐 **Private API Keys**:
+  - API keys are stored DPAPI-encrypted in `%APPDATA%\ZWall\settings.json`, readable only by your Windows account.
+  - Key fields are masked in the UI with a show/hide toggle.
 
 - 🌐 **Instant Bilingual Localization**:
   - On-the-fly switching between **Bilingual (English / Tiếng Việt)**, **English**, and **Tiếng Việt** across the entire UI without restarting.
@@ -91,7 +96,8 @@ ZWall/
 ├── ViewModels/             # MVVM ViewModels
 │   ├── MainViewModel.cs            # Primary application state and commands
 │   └── MonitorItemViewModel.cs     # Per-monitor card state and individual actions
-└── Views / MainWindow.xaml # ZeroUI Dark Theme High-Contrast XAML Interface
+├── Themes/                 # Local control styles and dark/light palettes (no UI library dependency)
+└── Views / MainWindow.xaml # High-contrast XAML interface
 ```
 
 ---
@@ -101,7 +107,7 @@ ZWall/
 ### Prerequisites
 
 - **Windows 10** (build 1809 or later) or **Windows 11**
-- [.NET 8 SDK](https://dotnet.microsoft.com/download) (or .NET 8 Desktop Runtime)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (or .NET 10 Desktop Runtime)
 
 ### Clone and Run
 
@@ -121,7 +127,7 @@ dotnet run
 ZWall supports two deployment options:
 
 ### 1. Lite (Framework-Dependent Single File)
-Requires .NET 8 Desktop Runtime installed on the machine. Small footprint (~15MB).
+Requires .NET 10 Desktop Runtime installed on the machine. Small footprint (~2 MB).
 
 ```bash
 dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./publish/lite
