@@ -127,7 +127,7 @@
                     <TextBlock Text="{Binding StatusMessage}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </StackPanel>
                 <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Visibility="{Binding HasRetryAction, Converter={StaticResource BoolToVis}}" Content="{Binding RetryBtnText}" Command="{Binding RetryLastActionCommand}" Padding="10,4" FontSize="12" Margin="10,0,6,0" VerticalAlignment="Center"/>
-                <Button Grid.Column="2" Style="{StaticResource GhostIconButton}" Command="{Binding DismissStatusCommand}" ToolTip="Close" AutomationProperties.Name="Close" Padding="6,4" VerticalAlignment="Center">
+                <Button Grid.Column="2" Style="{StaticResource GhostIconButton}" Command="{Binding DismissStatusCommand}" ToolTip="{Binding CloseBtnText}" AutomationProperties.Name="{Binding CloseBtnText}" Padding="6,4" VerticalAlignment="Center">
                     <Path Style="{StaticResource IconPathSmallStyle}" Data="{DynamicResource IconClose}"/>
                 </Button>
             </Grid>
