@@ -13,11 +13,13 @@ using Application = System.Windows.Application;
 
 namespace ZWall.ViewModels;
 
-public class MainViewModel : ViewModelBase
+public class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly AppSettings _settings;
     private readonly Scheduler _scheduler;
     private readonly Action _requestCloseOrHide;
+    private readonly LiveWallpaperService _liveWallpaper;
+    private bool _disposed;
 
     // Navigation Tabs
     private int _selectedTabIndex = 0; // 0 = Sources, 1 = Displays, 2 = Settings
@@ -43,12 +45,18 @@ public class MainViewModel : ViewModelBase
     private string? _currentWallpaperPath;
     private bool _isChangingWallpaper;
     private string _providerDescription = string.Empty;
-    private string _changeNowButtonText = "🔄 Đổi hình nền ngay";
+    private string _changeNowButtonText = LocalizationManager.Get("UI_ChangeNowBtn");
 
     // In-Window Toast / InfoBar
     private string _statusMessage = string.Empty;
     private string _statusSeverity = "Info"; // "Success", "Info", "Warning", "Error"
     private bool _isStatusVisible;
+    private readonly System.Windows.Threading.DispatcherTimer _toastTimer;
+    private Func<Task>? _lastFailedAction;
+
+    // Playback state
+    private bool _isPaused;
+    private bool _canGoBack;
 
     // Countdown timer
     private readonly System.Windows.Threading.DispatcherTimer _countdownTimer;
@@ -86,12 +94,22 @@ public class MainViewModel : ViewModelBase
     public ICommand DismissStatusCommand { get; }
     public ICommand BrowseLiveVideoCommand { get; }
     public ICommand ToggleLiveWallpaperCommand { get; }
+    public ICommand ToggleThemeCommand { get; }
+    public ICommand PreviousWallpaperCommand { get; }
+    public ICommand TogglePauseCommand { get; }
+    public ICommand RetryLastActionCommand { get; }
+    public ICommand RefreshMonitorsCommand { get; }
 
-    public MainViewModel(AppSettings settings, Scheduler scheduler, Action requestCloseOrHide)
+    public MainViewModel(AppSettings settings, Scheduler scheduler, Action requestCloseOrHide, LiveWallpaperService? liveWallpaperService = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
         _requestCloseOrHide = requestCloseOrHide ?? throw new ArgumentNullException(nameof(requestCloseOrHide));
+        _liveWallpaper = liveWallpaperService ?? new LiveWallpaperService();
+        _isLiveWallpaperRunning = _liveWallpaper.IsActive;
+        _liveVideoPath = _liveWallpaper.CurrentVideoPath ?? string.Empty;
+        _isPaused = _scheduler.IsPaused;
+        _canGoBack = _scheduler.History.CanGoBack;
 
         SelectTabCommand = new RelayCommand(p =>
         {
@@ -139,7 +157,7 @@ public class MainViewModel : ViewModelBase
             else if (IsSourceWallhaven) WallhavenQuery = string.Empty;
             else if (IsSourceReddit) RedditSubreddit = string.Empty;
             else if (IsSourceUnsplash) UnsplashQuery = string.Empty;
-            ShowToast("Đã xóa danh sách chủ đề.", "Info");
+            ShowToast(LocalizationManager.Get("Msg_TopicCleared"), "Info");
         });
 
         SelectIntervalPresetCommand = new RelayCommand(p =>
@@ -157,31 +175,83 @@ public class MainViewModel : ViewModelBase
         ClearCacheNowCommand = new RelayCommand(ClearCacheNow);
         OpenFavoritesFolderCommand = new RelayCommand(OpenFavoritesFolder);
         BlacklistCurrentWallpaperCommand = new AsyncRelayCommand(BlacklistCurrentAsync);
-        DismissStatusCommand = new RelayCommand(() => IsStatusVisible = false);
+        DismissStatusCommand = new RelayCommand(DismissStatus);
         TestSampleCommand = new AsyncRelayCommand(TestSampleAsync, () => !IsChangingWallpaper);
         BrowseLiveVideoCommand = new RelayCommand(BrowseLiveVideo);
         ToggleLiveWallpaperCommand = new RelayCommand(ToggleLiveWallpaper);
+        ToggleThemeCommand = new RelayCommand(ToggleTheme);
+        PreviousWallpaperCommand = new AsyncRelayCommand(PreviousWallpaperAsync);
+        TogglePauseCommand = new RelayCommand(() => _scheduler.TogglePause());
+        RetryLastActionCommand = new AsyncRelayCommand(RetryLastActionAsync);
+        RefreshMonitorsCommand = new RelayCommand(LoadMonitors);
+
+        // Toast auto-dismiss timer (Success/Info only)
+        _toastTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(4)
+        };
+        _toastTimer.Tick += OnToastTimerTick;
 
         // Setup 1-second countdown timer
         _countdownTimer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(1)
         };
-        _countdownTimer.Tick += (s, e) => UpdateCountdownText();
+        _countdownTimer.Tick += OnCountdownTimerTick;
         _countdownTimer.Start();
         UpdateCountdownText();
 
-        // Listen to wallpaper changes from scheduler
         _scheduler.OnWallpaperChanged += OnWallpaperChangedCallback;
+        _scheduler.OnPauseStateChanged += OnPauseStateChangedCallback;
+        _liveWallpaper.StateChanged += OnLiveWallpaperStateChanged;
 
         LoadFromSettings();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+
+        _scheduler.OnWallpaperChanged -= OnWallpaperChangedCallback;
+        _scheduler.OnPauseStateChanged -= OnPauseStateChangedCallback;
+        _liveWallpaper.StateChanged -= OnLiveWallpaperStateChanged;
+
+        _countdownTimer.Stop();
+        _countdownTimer.Tick -= OnCountdownTimerTick;
+        _toastTimer.Stop();
+        _toastTimer.Tick -= OnToastTimerTick;
+
+        GC.SuppressFinalize(this);
+    }
+
+    private void OnCountdownTimerTick(object? sender, EventArgs e) => UpdateCountdownText();
+
+    private void OnPauseStateChangedCallback(bool isPaused)
+    {
+        Application.Current?.Dispatcher?.BeginInvoke(new Action(() =>
+        {
+            if (_disposed) return;
+            IsPaused = isPaused;
+        }));
+    }
+
+    private void OnLiveWallpaperStateChanged(bool _)
+    {
+        Application.Current?.Dispatcher?.BeginInvoke(new Action(() =>
+        {
+            if (_disposed) return;
+            IsLiveWallpaperRunning = _liveWallpaper.IsActive;
+        }));
     }
 
     private void OnWallpaperChangedCallback()
     {
         Application.Current?.Dispatcher?.BeginInvoke(new Action(() =>
         {
+            if (_disposed) return;
             CurrentWallpaperPath = _scheduler.GetCurrentActiveWallpaperPath();
+            CanGoBack = _scheduler.History.CanGoBack;
             BlacklistCount = BlacklistManager.Instance.Count;
             RefreshCacheStats();
 
@@ -225,7 +295,6 @@ public class MainViewModel : ViewModelBase
 
     #region Live Video Wallpaper Properties & Methods
 
-    private readonly LiveWallpaperService _liveWallpaper = new();
     private string _liveVideoPath = string.Empty;
     public string LiveVideoPath
     {
@@ -237,7 +306,14 @@ public class MainViewModel : ViewModelBase
     public bool IsLiveWallpaperRunning
     {
         get => _isLiveWallpaperRunning;
-        set => SetProperty(ref _isLiveWallpaperRunning, value);
+        set
+        {
+            if (SetProperty(ref _isLiveWallpaperRunning, value))
+            {
+                OnPropertyChanged(nameof(LiveWallpaperActionBtnText));
+                OnPropertyChanged(nameof(LiveWallpaperStatusText));
+            }
+        }
     }
 
     public bool LivePauseOnFullscreen
@@ -255,10 +331,19 @@ public class MainViewModel : ViewModelBase
     public double LiveVolume
     {
         get => _liveWallpaper.Volume;
-        set { _liveWallpaper.Volume = value; OnPropertyChanged(); }
+        set
+        {
+            _liveWallpaper.Volume = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LiveVolumePercentText));
+        }
     }
 
-    public string LiveWallpaperActionBtnText => IsLiveWallpaperRunning ? "⏹ Dừng Live Wallpaper" : "▶ Áp Dụng Live Wallpaper";
+    public string LiveVolumePercentText => $"{(int)Math.Round(LiveVolume * 100)}%";
+
+    public string LiveWallpaperActionBtnText => IsLiveWallpaperRunning ? LocalizationManager.Get("UI_LiveStopBtn") : LocalizationManager.Get("UI_LiveStartBtn");
+
+    public string LiveWallpaperStatusText => IsLiveWallpaperRunning ? LocalizationManager.Get("UI_LiveStatusRunning") : LocalizationManager.Get("UI_LiveStatusStopped");
 
     private void BrowseLiveVideo()
     {
@@ -280,27 +365,25 @@ public class MainViewModel : ViewModelBase
         {
             _liveWallpaper.Stop();
             IsLiveWallpaperRunning = false;
-            OnPropertyChanged(nameof(LiveWallpaperActionBtnText));
-            ShowToast("Đã dừng Live Video Wallpaper.", "Info");
+            ShowToast(LocalizationManager.Get("Msg_LiveStopped"), "Info");
         }
         else
         {
             if (string.IsNullOrWhiteSpace(LiveVideoPath) || !File.Exists(LiveVideoPath))
             {
-                ShowToast("Vui lòng chọn video hợp lệ trước khi bắt đầu!", "Warning");
+                ShowToast(LocalizationManager.Get("Msg_LiveSelectValidVideo"), "Warning");
                 return;
             }
 
             bool ok = _liveWallpaper.Start(LiveVideoPath);
+            IsLiveWallpaperRunning = _liveWallpaper.IsActive;
             if (ok)
             {
-                IsLiveWallpaperRunning = true;
-                OnPropertyChanged(nameof(LiveWallpaperActionBtnText));
-                ShowToast("🎬 Live Video Wallpaper đang chạy trên Desktop WorkerW!", "Success");
+                ShowToast(LocalizationManager.Get("Msg_LiveStarted"), "Success");
             }
             else
             {
-                ShowToast("Không thể gắn video vào desktop WorkerW.", "Error");
+                ShowToast(LocalizationManager.Get("Msg_LiveAttachFailed"), "Error");
             }
         }
     }
@@ -368,7 +451,7 @@ public class MainViewModel : ViewModelBase
 
     public bool HasWallpaperAuthor => !string.IsNullOrEmpty(CurrentWallpaperAuthor);
 
-    public string CurrentWallpaperAuthorDisplay => HasWallpaperAuthor ? $"📸 {CurrentWallpaperAuthor}" : string.Empty;
+    public string CurrentWallpaperAuthorDisplay => HasWallpaperAuthor ? CurrentWallpaperAuthor : string.Empty;
 
     public string CurrentWallpaperDetails
     {
@@ -415,11 +498,95 @@ public class MainViewModel : ViewModelBase
         set => SetProperty(ref _isStatusVisible, value);
     }
 
-    public void ShowToast(string message, string severity = "Success")
+    public bool HasRetryAction => _lastFailedAction != null;
+
+    public void ShowToast(string message, string severity = "Success", Func<Task>? retryAction = null)
     {
+        _toastTimer.Stop();
+
         StatusMessage = message;
         StatusSeverity = severity;
         IsStatusVisible = true;
+        _lastFailedAction = retryAction;
+        OnPropertyChanged(nameof(HasRetryAction));
+
+        if (string.Equals(severity, "Success", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(severity, "Info", StringComparison.OrdinalIgnoreCase))
+        {
+            _toastTimer.Start();
+        }
+    }
+
+    private void OnToastTimerTick(object? sender, EventArgs e)
+    {
+        _toastTimer.Stop();
+        IsStatusVisible = false;
+        _lastFailedAction = null;
+        OnPropertyChanged(nameof(HasRetryAction));
+    }
+
+    private void DismissStatus()
+    {
+        _toastTimer.Stop();
+        IsStatusVisible = false;
+        _lastFailedAction = null;
+        OnPropertyChanged(nameof(HasRetryAction));
+    }
+
+    private async Task RetryLastActionAsync()
+    {
+        var action = _lastFailedAction;
+        if (action == null) return;
+
+        _lastFailedAction = null;
+        OnPropertyChanged(nameof(HasRetryAction));
+        await action();
+    }
+
+    #endregion
+
+    #region Theme & Playback Controls
+
+    public bool IsDarkTheme => ZeroUI.Wpf.Theme.ZeroThemeEngine.IsDark;
+    public string Theme => IsDarkTheme ? "obsidian_dark" : "clean_light";
+    public string ThemeToggleText => IsDarkTheme ? LocalizationManager.Get("UI_ThemeLight") : LocalizationManager.Get("UI_ThemeDark");
+    public string ThemeToggleTooltipText => LocalizationManager.Get("UI_ThemeToggleTooltip");
+
+    private void ToggleTheme()
+    {
+        ZeroUI.Wpf.Theme.ZeroThemeEngine.ToggleTheme();
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(Theme));
+        OnPropertyChanged(nameof(ThemeToggleText));
+    }
+
+    public bool IsPaused
+    {
+        get => _isPaused;
+        private set
+        {
+            if (SetProperty(ref _isPaused, value))
+            {
+                OnPropertyChanged(nameof(PauseResumeBtnText));
+                UpdateCountdownText();
+            }
+        }
+    }
+
+    public bool CanGoBack
+    {
+        get => _canGoBack;
+        private set => SetProperty(ref _canGoBack, value);
+    }
+
+    public string PauseResumeBtnText => IsPaused ? LocalizationManager.Get("UI_ResumeBtn") : LocalizationManager.Get("UI_PauseBtn");
+    public string PreviousBtnText => LocalizationManager.Get("UI_PreviousBtn");
+
+    private async Task PreviousWallpaperAsync()
+    {
+        await _scheduler.PreviousWallpaperAsync();
+        CurrentWallpaperPath = _scheduler.GetCurrentActiveWallpaperPath();
+        CanGoBack = _scheduler.History.CanGoBack;
     }
 
     #endregion
@@ -509,6 +676,7 @@ public class MainViewModel : ViewModelBase
                 OnPropertyChanged(nameof(IsLocalPanelVisible));
                 OnPropertyChanged(nameof(IsPexelsPanelVisible));
                 OnPropertyChanged(nameof(IsUnsplashPanelVisible));
+                OnPropertyChanged(nameof(IsTopicSupportedSource));
 
                 UpdateProviderDescription();
             }
@@ -562,6 +730,9 @@ public class MainViewModel : ViewModelBase
     public bool IsLocalPanelVisible => IsSourceLocal;
     public bool IsPexelsPanelVisible => IsSourcePexels;
     public bool IsUnsplashPanelVisible => IsSourceUnsplash;
+    public bool IsTopicSupportedSource => IsSourcePexels || IsSourceWallhaven || IsSourceReddit || IsSourceUnsplash;
+
+    public bool HasMonitors => Monitors.Count > 0;
 
     public string RedditSubreddit
     {
@@ -739,7 +910,7 @@ public class MainViewModel : ViewModelBase
         {
             if (SetProperty(ref _isChangingWallpaper, value))
             {
-                ChangeNowButtonText = value ? "⏳ Đang đổi..." : LocalizationManager.Get("UI_ChangeNowBtn");
+                ChangeNowButtonText = value ? LocalizationManager.Get("UI_ChangingBtn") : LocalizationManager.Get("UI_ChangeNowBtn");
             }
         }
     }
@@ -756,7 +927,7 @@ public class MainViewModel : ViewModelBase
 
     public string AppTitleText => LocalizationManager.Get("UI_Title");
     public string AppSubtitleText => LocalizationManager.Get("UI_Subtitle");
-    public string LanguageLabelText => $"🌐 {LocalizationManager.Get("UI_LanguageLabel")}";
+    public string LanguageLabelText => LocalizationManager.Get("UI_LanguageLabel");
     public string ModeSectionText => LocalizationManager.Get("UI_ModeSection");
     public string ModeSyncedText => LocalizationManager.Get("UI_ModeSynced");
     public string ModePerMonitorText => LocalizationManager.Get("UI_ModePerMonitor");
@@ -886,6 +1057,24 @@ public class MainViewModel : ViewModelBase
     public string FrequencySliderLabelText => LocalizationManager.Get("UI_FrequencySliderLabel");
     public string NextCountdownText => LocalizationManager.Get("UI_NextCountdown");
 
+    // Wave 1C: navigation, preview, empty states & live video
+    public string NavLiveVideoText => LocalizationManager.Get("UI_NavLiveVideo");
+    public string QuickSampleTitleText => LocalizationManager.Get("UI_QuickSampleTitle");
+    public string QuickSampleDescText => LocalizationManager.Get("UI_QuickSampleDesc");
+    public string LoadingPreviewText => LocalizationManager.Get("UI_LoadingPreview");
+    public string RetryBtnText => LocalizationManager.Get("UI_RetryBtn");
+    public string EmptyMonitorsTitleText => LocalizationManager.Get("UI_EmptyMonitorsTitle");
+    public string EmptyMonitorsDescText => LocalizationManager.Get("UI_EmptyMonitorsDesc");
+    public string RefreshDisplaysBtnText => LocalizationManager.Get("UI_RefreshDisplaysBtn");
+    public string LiveVideoTitleText => LocalizationManager.Get("UI_LiveVideoTitle");
+    public string LiveVideoDescText => LocalizationManager.Get("UI_LiveVideoDesc");
+    public string LiveVideoFileLabelText => LocalizationManager.Get("UI_LiveVideoFileLabel");
+    public string LiveBrowseVideoBtnText => LocalizationManager.Get("UI_LiveBrowseVideoBtn");
+    public string LivePerfTitleText => LocalizationManager.Get("UI_LivePerfTitle");
+    public string LivePauseFullscreenText => LocalizationManager.Get("UI_LivePauseFullscreen");
+    public string LivePauseBatteryText => LocalizationManager.Get("UI_LivePauseBattery");
+    public string LiveVolumeLabelText => LocalizationManager.Get("UI_LiveVolumeLabel");
+
     public void RefreshLocalizationProperties()
     {
         OnPropertyChanged(nameof(AppTitleText));
@@ -1006,6 +1195,29 @@ public class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(TestSampleBtnText));
         OnPropertyChanged(nameof(FrequencySliderLabelText));
         OnPropertyChanged(nameof(NextCountdownText));
+
+        OnPropertyChanged(nameof(NavLiveVideoText));
+        OnPropertyChanged(nameof(QuickSampleTitleText));
+        OnPropertyChanged(nameof(QuickSampleDescText));
+        OnPropertyChanged(nameof(LoadingPreviewText));
+        OnPropertyChanged(nameof(RetryBtnText));
+        OnPropertyChanged(nameof(EmptyMonitorsTitleText));
+        OnPropertyChanged(nameof(EmptyMonitorsDescText));
+        OnPropertyChanged(nameof(RefreshDisplaysBtnText));
+        OnPropertyChanged(nameof(LiveVideoTitleText));
+        OnPropertyChanged(nameof(LiveVideoDescText));
+        OnPropertyChanged(nameof(LiveVideoFileLabelText));
+        OnPropertyChanged(nameof(LiveBrowseVideoBtnText));
+        OnPropertyChanged(nameof(LivePerfTitleText));
+        OnPropertyChanged(nameof(LivePauseFullscreenText));
+        OnPropertyChanged(nameof(LivePauseBatteryText));
+        OnPropertyChanged(nameof(LiveVolumeLabelText));
+        OnPropertyChanged(nameof(LiveWallpaperActionBtnText));
+        OnPropertyChanged(nameof(LiveWallpaperStatusText));
+        OnPropertyChanged(nameof(ThemeToggleText));
+        OnPropertyChanged(nameof(ThemeToggleTooltipText));
+        OnPropertyChanged(nameof(PreviousBtnText));
+        OnPropertyChanged(nameof(PauseResumeBtnText));
         UpdateCountdownText();
 
         foreach (var mon in Monitors)
@@ -1062,23 +1274,29 @@ public class MainViewModel : ViewModelBase
         UnsplashQuery = string.IsNullOrWhiteSpace(source.UnsplashQuery) ? "landscape" : source.UnsplashQuery;
         UnsplashApiKey = source.UnsplashApiKey ?? string.Empty;
 
-        // Load Monitors
-        Monitors.Clear();
-        var currentMonitors = WallpaperManager.GetMonitors();
-        foreach (var m in currentMonitors)
-        {
-            var saved = _settings.Monitors.FirstOrDefault(x => 
-                (!string.IsNullOrEmpty(x.MonitorId) && x.MonitorId == m.MonitorId) ||
-                (!string.IsNullOrEmpty(x.DeviceName) && x.DeviceName == m.DeviceName));
-
-            var vm = new MonitorItemViewModel(m, saved, _scheduler, _settings, ShowToast);
-            Monitors.Add(vm);
-        }
+        LoadMonitors();
 
         BlacklistCount = BlacklistManager.Instance.Count;
         CurrentWallpaperPath = _scheduler.GetCurrentActiveWallpaperPath();
 
         RefreshLocalizationProperties();
+    }
+
+    private void LoadMonitors()
+    {
+        Monitors.Clear();
+        var currentMonitors = WallpaperManager.GetMonitors();
+        foreach (var m in currentMonitors)
+        {
+            var saved = _settings.Monitors.FirstOrDefault(x =>
+                (!string.IsNullOrEmpty(x.MonitorId) && x.MonitorId == m.MonitorId) ||
+                (!string.IsNullOrEmpty(x.DeviceName) && x.DeviceName == m.DeviceName));
+
+            var vm = new MonitorItemViewModel(m, saved, _scheduler, _settings, (msg, sev) => ShowToast(msg, sev));
+            Monitors.Add(vm);
+        }
+
+        OnPropertyChanged(nameof(HasMonitors));
     }
 
     private void SaveToSettings()
@@ -1136,7 +1354,7 @@ public class MainViewModel : ViewModelBase
         var currentImg = _scheduler.GetCurrentActiveWallpaperPath();
         if (string.IsNullOrEmpty(currentImg) || !File.Exists(currentImg))
         {
-            ShowToast("Chưa có ảnh nền đang hoạt động để lưu.", "Warning");
+            ShowToast(LocalizationManager.Get("Msg_NoWallpaperToSave"), "Warning");
             return;
         }
 
@@ -1153,7 +1371,7 @@ public class MainViewModel : ViewModelBase
             try
             {
                 File.Copy(currentImg, saveDialog.FileName, true);
-                ShowToast("Đã lưu hình nền vào máy thành công!", "Success");
+                ShowToast("Đã lưu hình nền vào máy thành công.", "Success");
             }
             catch (Exception ex)
             {
@@ -1190,7 +1408,7 @@ public class MainViewModel : ViewModelBase
         var currentImg = _scheduler.GetCurrentActiveWallpaperPath();
         if (string.IsNullOrEmpty(currentImg) || !File.Exists(currentImg))
         {
-            ShowToast("Chưa có ảnh nền đang hoạt động để lưu.", "Warning");
+            ShowToast(LocalizationManager.Get("Msg_NoWallpaperToSave"), "Warning");
             return;
         }
 
@@ -1198,7 +1416,7 @@ public class MainViewModel : ViewModelBase
         var savedPath = CacheManager.SaveToFavorites(currentImg, meta, _settings.GetEffectiveFavoritesFolder());
         if (!string.IsNullOrEmpty(savedPath))
         {
-            ShowToast($"{LocalizationManager.Get("Msg_FavoriteSaved")} ➔ {Path.GetFileName(savedPath)}", "Success");
+            ShowToast($"{LocalizationManager.Get("Msg_FavoriteSaved")}: {Path.GetFileName(savedPath)}", "Success");
         }
         else
         {
@@ -1233,7 +1451,8 @@ public class MainViewModel : ViewModelBase
         await _scheduler.BlacklistCurrentAsync();
         CurrentWallpaperPath = _scheduler.GetCurrentActiveWallpaperPath();
         BlacklistCount = BlacklistManager.Instance.Count;
-        ShowToast("Đã chặn ảnh hiện tại và chuyển sang ảnh mới.", "Info");
+        CanGoBack = _scheduler.History.CanGoBack;
+        ShowToast(LocalizationManager.Get("Msg_BlacklistApplied"), "Info");
     }
 
     private ProviderConfig BuildCurrentProviderConfig()
@@ -1260,7 +1479,7 @@ public class MainViewModel : ViewModelBase
         try
         {
             IsChangingWallpaper = true;
-            ShowToast("⚡ " + (_language == "vietnamese" ? "Đang tải ảnh mẫu kiểm tra..." : "Fetching sample preview..."), "Info");
+            ShowToast(LocalizationManager.Get("Msg_FetchingSample"), "Info");
 
             var config = BuildCurrentProviderConfig();
             var samplePath = await _scheduler.FetchSampleImageAsync(config);
@@ -1272,12 +1491,12 @@ public class MainViewModel : ViewModelBase
             }
             else
             {
-                ShowToast("Không thể tải ảnh mẫu từ nguồn này. Vui lòng kiểm tra lại từ khóa hoặc kết nối mạng.", "Warning");
+                ShowToast(LocalizationManager.Get("Msg_SampleFailed"), "Warning", retryAction: TestSampleAsync);
             }
         }
         catch (Exception ex)
         {
-            ShowToast($"Lỗi tải ảnh mẫu: {ex.Message}", "Error");
+            ShowToast($"{LocalizationManager.Get("Msg_SampleFailed")} ({ex.Message})", "Error", retryAction: TestSampleAsync);
         }
         finally
         {
@@ -1287,24 +1506,24 @@ public class MainViewModel : ViewModelBase
 
     private void UpdateCountdownText()
     {
-        if (_scheduler.IsPaused)
+        if (IsPaused)
         {
-            NextSwitchCountdownText = "⏸️ " + (Language == "vietnamese" ? "Đang tạm dừng" : "Paused");
+            NextSwitchCountdownText = LocalizationManager.Get("UI_PausedStatus");
             return;
         }
 
         var remaining = _scheduler.GetRemainingTime();
         if (remaining <= TimeSpan.Zero)
         {
-            NextSwitchCountdownText = "⏳ " + (LocalizationManager.CurrentLanguage == AppLanguage.Vietnamese ? "Đang chuẩn bị đổi..." : "Switching soon...");
+            NextSwitchCountdownText = LocalizationManager.Get("UI_SwitchingSoon");
         }
         else if (remaining.TotalHours >= 1)
         {
-            NextSwitchCountdownText = $"⏱️ {LocalizationManager.Get("UI_NextCountdown")} {(int)remaining.TotalHours}h {remaining.Minutes:D2}m {remaining.Seconds:D2}s";
+            NextSwitchCountdownText = $"{LocalizationManager.Get("UI_NextCountdown")} {(int)remaining.TotalHours}h {remaining.Minutes:D2}m {remaining.Seconds:D2}s";
         }
         else
         {
-            NextSwitchCountdownText = $"⏱️ {LocalizationManager.Get("UI_NextCountdown")} {remaining.Minutes}m {remaining.Seconds:D2}s";
+            NextSwitchCountdownText = $"{LocalizationManager.Get("UI_NextCountdown")} {remaining.Minutes}m {remaining.Seconds:D2}s";
         }
     }
 
@@ -1328,17 +1547,17 @@ public class MainViewModel : ViewModelBase
                 }
                 else
                 {
-                    ShowToast("Đã đổi hình nền thành công!", "Success");
+                    ShowToast(LocalizationManager.Get("Msg_ChangeSuccess"), "Success");
                 }
             }
             else
             {
-                ShowToast("Không thể đổi ảnh từ nguồn này. Vui lòng kiểm tra kết nối mạng hoặc từ khóa.", "Warning");
+                ShowToast(LocalizationManager.Get("Msg_ChangeFailed"), "Warning", retryAction: ChangeWallpaperNowAsync);
             }
         }
         catch (Exception ex)
         {
-            ShowToast($"Lỗi: {ex.Message}", "Error");
+            ShowToast($"{LocalizationManager.Get("Msg_ChangeFailed")} ({ex.Message})", "Error", retryAction: ChangeWallpaperNowAsync);
         }
         finally
         {
@@ -1350,7 +1569,7 @@ public class MainViewModel : ViewModelBase
     {
         if (IntervalMinutes <= 0)
         {
-            ShowToast("Tần suất đổi ảnh phải là số phút dương (>0).", "Warning");
+            ShowToast(LocalizationManager.Get("Msg_PositiveIntervalRequired"), "Warning");
             return;
         }
 
