@@ -22,6 +22,7 @@ public class TrayIconService : IDisposable
 
     private NotifyIcon? _trayIcon;
     private Icon? _loadedIcon;
+    private Font? _menuFont;
     private bool _disposed;
 
     private readonly Action<bool> _onPauseChangedHandler;
@@ -44,10 +45,11 @@ public class TrayIconService : IDisposable
 
     private void InitTrayIcon()
     {
+        _menuFont = SystemFonts.MenuFont;
         var contextMenu = new ContextMenuStrip
         {
             Renderer = new DarkMenuRenderer(),
-            Font = SystemFonts.MenuFont,
+            Font = _menuFont,
             ShowImageMargin = false
         };
 
@@ -165,7 +167,7 @@ public class TrayIconService : IDisposable
                 DropDown = new ToolStripDropDownMenu
                 {
                     Renderer = new DarkMenuRenderer(),
-                    Font = SystemFonts.MenuFont,
+                    Font = _menuFont ?? menu.Font,
                     ShowImageMargin = false
                 }
             };
@@ -411,6 +413,12 @@ public class TrayIconService : IDisposable
             {
                 _loadedIcon.Dispose();
                 _loadedIcon = null;
+            }
+
+            if (_menuFont != null)
+            {
+                _menuFont.Dispose();
+                _menuFont = null;
             }
 
             _disposed = true;

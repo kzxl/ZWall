@@ -173,15 +173,19 @@ public partial class App : Application
     private void SyncZeroUiTokens()
     {
         // Neutrals
-        Color bgPrimary = GetZeroColor("ZeroUI.BgPrimary", Colors.Black);
+        bool isDark = ZeroUI.Wpf.Theme.ZeroThemeEngine.IsDark;
+        Color bgPrimary = GetZeroColor("ZeroUI.BgPrimary", isDark ? Colors.Black : Colors.White);
         Color bgCard = GetZeroColor("ZeroUI.BgCard", bgPrimary);
         Color bgActive = GetZeroColor("ZeroUI.BgActive", bgCard);
         Color bgInput = GetZeroColor("ZeroUI.BgInput", bgCard);
         Color bgHover = GetZeroColor("ZeroUI.BgHover", bgActive);
-        Color bgMedia = GetZeroColor("ZeroUI.BgDarker", bgPrimary);
+        Color bgMedia = Blend(isDark ? Colors.Black : Colors.SlateGray, bgPrimary, isDark ? 0.28 : 0.08);
+        Color textPrimary = GetZeroColor("ZeroUI.TextPrimary", isDark ? Colors.White : Colors.Black);
+        Color textSecondary = GetZeroColor("ZeroUI.TextSecondary", textPrimary);
+        Color rawTextMuted = GetZeroColor("ZeroUI.TextMuted", textSecondary);
         Color borderDefault = GetZeroColor("ZeroUI.BorderDefault", bgHover);
         Color borderSubtle = GetZeroColor("ZeroUI.BorderSubtle", borderDefault);
-        Color borderStrong = GetZeroColor("ZeroUI.BorderHover", GetZeroColor("ZeroUI.BorderFocus", borderDefault));
+        Color borderStrong = Blend(textSecondary, borderDefault, 0.35);
 
         SetBrush("BrushBgDark", bgPrimary);
         SetBrush("BrushBgCard", bgCard);
@@ -193,16 +197,16 @@ public partial class App : Application
         SetBrush("BrushBorderSubtle", borderSubtle);
         SetBrush("BrushBorderStrong", borderStrong);
 
-        // Text
-        Color textPrimary = GetZeroColor("ZeroUI.TextPrimary", Colors.White);
-        Color textSecondary = GetZeroColor("ZeroUI.TextSecondary", textPrimary);
-        Color textMuted = GetZeroColor("ZeroUI.TextMuted", textSecondary);
+        // Text with guaranteed WCAG AA contrast across card, input, primary, and active surfaces
+        Color contrastTarget = isDark ? Colors.White : textPrimary;
+        Color textMuted = EnsureContrastOnSurfaces(rawTextMuted, contrastTarget, 4.6, bgCard, bgInput, bgPrimary, bgActive);
         SetBrush("BrushTextPrimary", textPrimary);
-        SetBrush("BrushTextSecondary", textSecondary);
+        SetBrush("BrushTextSecondary", EnsureContrastOnSurfaces(textSecondary, contrastTarget, 4.6, bgCard, bgActive));
         SetBrush("BrushTextMuted", textMuted);
 
         // Accents
-        Color accent = GetZeroColor("ZeroUI.PrimaryAccent", textPrimary);
+        Color rawAccent = GetZeroColor("ZeroUI.PrimaryAccent", textPrimary);
+        Color accent = EnsureContrastOnSurfaces(rawAccent, contrastTarget, 4.6, bgCard, bgActive);
         Color accentDark = GetZeroColor("ZeroUI.PrimaryAccentDark", accent);
         Color secondaryAccent = GetZeroColor("ZeroUI.SecondaryAccent", accent);
         SetBrush("BrushPrimaryAccent", accent);
@@ -210,34 +214,55 @@ public partial class App : Application
         SetBrush("BrushSecondaryAccent", secondaryAccent);
 
         // Flat primary button tokens
-        if (ZeroUI.Wpf.Theme.ZeroThemeEngine.IsDark)
+        if (isDark)
         {
-            SetBrush("BrushPrimaryFill", Blend(accent, bgCard, 0.22));
-            SetBrush("BrushPrimaryFillHover", Blend(accent, bgCard, 0.32));
+            SetBrush("BrushPrimaryFill", Blend(rawAccent, bgCard, 0.22));
+            SetBrush("BrushPrimaryFillHover", Blend(rawAccent, bgCard, 0.32));
             SetBrush("BrushPrimaryBorder", accent);
             SetBrush("BrushTextOnPrimary", textPrimary);
         }
         else
         {
-            SetBrush("BrushPrimaryFill", accent);
+            SetBrush("BrushPrimaryFill", rawAccent);
             SetBrush("BrushPrimaryFillHover", accentDark);
-            SetBrush("BrushPrimaryBorder", accent);
-            SetBrush("BrushTextOnPrimary", PickContrastText(accent, textPrimary));
+            SetBrush("BrushPrimaryBorder", rawAccent);
+            SetBrush("BrushTextOnPrimary", PickContrastText(rawAccent, textPrimary));
         }
 
-        // Semantic triplets
-        SetSemanticTokens("Success", GetZeroColor("ZeroUI.SuccessAccent", accent), bgCard);
-        SetSemanticTokens("Info", GetZeroColor("ZeroUI.InfoAccent", accent), bgCard);
-        SetSemanticTokens("Warning", GetZeroColor("ZeroUI.WarningAccent", accent), bgCard);
-        SetSemanticTokens("Danger", GetZeroColor("ZeroUI.DangerAccent", accent), bgCard);
+        // Semantic triplets with WCAG AA contrast on both card and tinted background
+        SetSemanticTokens("Success", GetZeroColor("ZeroUI.SuccessAccent", accent), bgCard, contrastTarget);
+        SetSemanticTokens("Info", GetZeroColor("ZeroUI.InfoAccent", rawAccent), bgCard, contrastTarget);
+        SetSemanticTokens("Warning", GetZeroColor("ZeroUI.WarningAccent", accent), bgCard, contrastTarget);
+        SetSemanticTokens("Danger", GetZeroColor("ZeroUI.DangerAccent", accent), bgCard, contrastTarget);
     }
 
-    private void SetSemanticTokens(string state, Color stateColor, Color bgCard)
+    private void SetSemanticTokens(string state, Color stateColor, Color bgCard, Color contrastTarget)
     {
-        SetBrush($"Brush{state}Accent", stateColor);
-        SetBrush($"Brush{state}Fg", stateColor);
-        SetBrush($"Brush{state}Bg", Blend(stateColor, bgCard, 0.14));
+        Color bg = Blend(stateColor, bgCard, 0.14);
+        Color fg = EnsureContrastOnSurfaces(stateColor, contrastTarget, 4.6, bgCard, bg);
+        SetBrush($"Brush{state}Accent", fg);
+        SetBrush($"Brush{state}Fg", fg);
+        SetBrush($"Brush{state}Bg", bg);
         SetBrush($"Brush{state}Border", Color.FromArgb(72, stateColor.R, stateColor.G, stateColor.B));
+    }
+
+    private static Color EnsureContrastOnSurfaces(Color foreground, Color toward, double minRatio, params Color[] backgrounds)
+    {
+        if (backgrounds.All(bg => ContrastRatio(foreground, bg) >= minRatio))
+        {
+            return foreground;
+        }
+
+        for (int step = 1; step <= 20; step++)
+        {
+            Color candidate = Blend(toward, foreground, step / 20.0);
+            if (backgrounds.All(bg => ContrastRatio(candidate, bg) >= minRatio))
+            {
+                return candidate;
+            }
+        }
+
+        return toward;
     }
 
     private Color GetZeroColor(string key, Color fallback)
@@ -326,6 +351,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _liveWallpaperService.Stop();
+        _scheduler?.Stop();
+        _scheduler?.Dispose();
         _trayIconService?.Dispose();
         _singleInstanceMutex?.Dispose();
         base.OnExit(e);

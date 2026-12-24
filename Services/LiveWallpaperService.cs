@@ -178,7 +178,7 @@ public class LiveWallpaperService
         get => _volume;
         set
         {
-            _volume = Math.Clamp(value, 0.0, 1.0);
+            _volume = double.IsFinite(value) ? Math.Clamp(value, 0.0, 1.0) : 0.0;
             _activeWindow?.SetVolume(_volume);
         }
     }
@@ -248,6 +248,7 @@ public class LiveWallpaperService
         _monitorTimer?.Stop();
         _monitorTimer = null;
 
+        bool wasActive = _activeWindow != null;
         if (_activeWindow != null)
         {
             var helper = new System.Windows.Interop.WindowInteropHelper(_activeWindow);
@@ -257,7 +258,10 @@ public class LiveWallpaperService
         }
 
         IsPaused = false;
-        StateChanged?.Invoke(false);
+        if (wasActive)
+        {
+            StateChanged?.Invoke(false);
+        }
     }
 
     #endregion

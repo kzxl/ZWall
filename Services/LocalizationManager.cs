@@ -272,9 +272,10 @@ public static class LocalizationManager
             return en;
 
         // Đối với buttons, tabs, menu items, badges, hoặc chuỗi ngắn: Giữ nhãn tiếng Việt gọn gàng, không ghép ngoặc đơn làm vỡ giao diện
-        if (key.EndsWith("Btn") || key.EndsWith("Button") || key.StartsWith("UI_Nav") || 
-            key.StartsWith("Menu_") || key.Contains("Badge") || key.Contains("Preset") || 
-            key.EndsWith("Title") || key.StartsWith("UI_Source") || key.EndsWith("Text") ||
+        if (key.EndsWith("Btn") || key.EndsWith("Button") || key.StartsWith("UI_Nav") ||
+            key.StartsWith("Menu_") || key.Contains("Badge") || key.Contains("Preset") ||
+            key.EndsWith("Title") || key.StartsWith("UI_Source") ||
+            (key.EndsWith("Text") && !key.EndsWith("HelpText")) ||
             en.Length <= 25)
         {
             return vi;

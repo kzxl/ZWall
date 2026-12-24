@@ -182,7 +182,7 @@ public class MainViewModel : ViewModelBase, IDisposable
         ToggleThemeCommand = new RelayCommand(ToggleTheme);
         PreviousWallpaperCommand = new AsyncRelayCommand(PreviousWallpaperAsync);
         TogglePauseCommand = new RelayCommand(() => _scheduler.TogglePause());
-        RetryLastActionCommand = new AsyncRelayCommand(RetryLastActionAsync);
+        RetryLastActionCommand = new AsyncRelayCommand(RetryLastActionAsync, () => !IsChangingWallpaper);
         RefreshMonitorsCommand = new RelayCommand(LoadMonitors);
 
         // Toast auto-dismiss timer (Success/Info only)
@@ -960,8 +960,6 @@ public class MainViewModel : ViewModelBase, IDisposable
     public string TopicHelpText => LocalizationManager.Get("UI_TopicHelp");
     public string ClearTopicsBtnText => LocalizationManager.Get("UI_ClearTopicsBtn");
 
-    public string PerMonitorSectionText => LocalizationManager.Get("UI_PerMonitorSection");
-    public string GeneralSectionText => LocalizationManager.Get("UI_GeneralSection");
     public string IntervalLabelText => LocalizationManager.Get("UI_IntervalLabel");
     public string MinutesUnitText => LocalizationManager.Get("UI_MinutesUnit");
     public string AutoStartText => LocalizationManager.Get("UI_AutoStart");
@@ -1109,8 +1107,6 @@ public class MainViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(TopicModeSequentialText));
         OnPropertyChanged(nameof(TopicHelpText));
         OnPropertyChanged(nameof(ClearTopicsBtnText));
-        OnPropertyChanged(nameof(PerMonitorSectionText));
-        OnPropertyChanged(nameof(GeneralSectionText));
         OnPropertyChanged(nameof(IntervalLabelText));
         OnPropertyChanged(nameof(MinutesUnitText));
         OnPropertyChanged(nameof(AutoStartText));
@@ -1532,6 +1528,8 @@ public class MainViewModel : ViewModelBase, IDisposable
 
     private async Task ChangeWallpaperNowAsync()
     {
+        if (IsChangingWallpaper) return;
+
         try
         {
             IsChangingWallpaper = true;
