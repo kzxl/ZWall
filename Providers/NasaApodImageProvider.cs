@@ -1,12 +1,13 @@
 ﻿using System.IO;
-using System.Net.Http;
-using System.Text.Json;
+using ZWall.Models;
 using ZWall.Services;
 
 namespace ZWall.Providers;
 
 public class NasaApodImageProvider : BaseHttpImageProvider
 {
+    private const string ProviderName = "NasaApod";
+
     private readonly string _apiKey;
 
     public NasaApodImageProvider(string? apiKey = "")
@@ -18,67 +19,57 @@ public class NasaApodImageProvider : BaseHttpImageProvider
     {
         try
         {
-            var tempDir = Path.Combine(Path.GetTempPath(), "ZWall", "NasaApod");
-            if (!Directory.Exists(tempDir))
-            {
-                Directory.CreateDirectory(tempDir);
-            }
+            var tempDir = Path.Combine(Path.GetTempPath(), "ZWall", ProviderName);
+            Directory.CreateDirectory(tempDir);
 
             var todayStr = DateTime.UtcNow.ToString("yyyyMMdd");
             var cachedTodayFile = Path.Combine(tempDir, $"apod_{todayStr}.jpg");
 
-            // Reuse today's image if already downloaded and not blacklisted
-            if (File.Exists(cachedTodayFile) && new FileInfo(cachedTodayFile).Length > 10000)
+            if (File.Exists(cachedTodayFile) && new FileInfo(cachedTodayFile).Length > 10000
+                && !BlacklistManager.Instance.IsBlacklisted(cachedTodayFile))
             {
-                if (!BlacklistManager.Instance.IsBlacklisted(cachedTodayFile))
-                {
-                    return cachedTodayFile;
-                }
+                return cachedTodayFile;
             }
 
-            // Fetch latest APOD metadata
             string url = $"https://api.nasa.gov/planetary/apod?api_key={Uri.EscapeDataString(_apiKey)}";
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            using var response = await SharedHttpClient.SendAsync(request, cancellationToken);
-            response.EnsureSuccessStatusCode();
-
-            var json = await response.Content.ReadAsStringAsync(cancellationToken);
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            // Check if media_type is "image" (sometimes it's a YouTube video)
-            if (root.TryGetProperty("media_type", out var mediaType) && mediaType.GetString() == "image")
+            using var doc = await FetchJsonAsync(url, cancellationToken).ConfigureAwait(false);
+            if (doc is null)
             {
-                string? imgUrl = null;
-                if (root.TryGetProperty("hdurl", out var hdUrlProp))
-                {
-                    imgUrl = hdUrlProp.GetString();
-                }
-                else if (root.TryGetProperty("url", out var urlProp))
-                {
-                    imgUrl = urlProp.GetString();
-                }
-
-                if (!string.IsNullOrEmpty(imgUrl) && !BlacklistManager.Instance.IsBlacklisted(imgUrl))
-                {
-                    var downloaded = await DownloadStreamToDiskAsync(imgUrl, cachedTodayFile, cancellationToken);
-                    if (!string.IsNullOrEmpty(downloaded))
-                    {
-                        string title = root.TryGetProperty("title", out var tProp) ? tProp.GetString()?.Trim() ?? string.Empty : "NASA APOD";
-                        string copyright = root.TryGetProperty("copyright", out var crProp) ? crProp.GetString()?.Trim() ?? string.Empty : "NASA / JPL";
-
-                        WallpaperMetadataManager.Instance.Register(new Models.WallpaperMetadata
-                        {
-                            FilePath = downloaded,
-                            Title = title,
-                            Author = copyright,
-                            SourceUrl = imgUrl,
-                            Provider = "NasaApod"
-                        });
-                        return downloaded;
-                    }
-                }
+                return null;
             }
+
+            var root = doc.RootElement;
+            if (ReadString(root, "media_type") != "image")
+            {
+                return null;
+            }
+
+            var imgUrl = ReadString(root, "hdurl");
+            if (string.IsNullOrEmpty(imgUrl))
+            {
+                imgUrl = ReadString(root, "url");
+            }
+
+            if (string.IsNullOrEmpty(imgUrl) || BlacklistManager.Instance.IsBlacklisted(imgUrl))
+            {
+                return null;
+            }
+
+            var downloaded = await DownloadStreamToDiskAsync(imgUrl, cachedTodayFile, cancellationToken).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(downloaded))
+            {
+                return null;
+            }
+
+            WallpaperMetadataManager.Instance.Register(new WallpaperMetadata
+            {
+                FilePath = downloaded,
+                Title = ReadString(root, "title", "NASA APOD"),
+                Author = ReadString(root, "copyright", "NASA / JPL"),
+                SourceUrl = imgUrl,
+                Provider = ProviderName
+            });
+            return downloaded;
         }
         catch (OperationCanceledException)
         {

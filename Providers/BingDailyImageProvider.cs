@@ -1,84 +1,66 @@
 ﻿using System.IO;
-using System.Net.Http;
 using System.Text.Json;
+using ZWall.Models;
 using ZWall.Services;
 
 namespace ZWall.Providers;
 
 public class BingDailyImageProvider : BaseHttpImageProvider
 {
+    private const string ProviderName = "BingDaily";
+    private const string ArchiveApiUrl = "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US";
+
     public override async Task<string?> GetNextImagePathAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            var tempDir = Path.Combine(Path.GetTempPath(), "ZWall", "BingDaily");
-            if (!Directory.Exists(tempDir))
-            {
-                Directory.CreateDirectory(tempDir);
-            }
+            var tempDir = Path.Combine(Path.GetTempPath(), "ZWall", ProviderName);
+            Directory.CreateDirectory(tempDir);
 
             var todayStr = DateTime.UtcNow.ToString("yyyyMMdd");
             var cachedTodayFile = Path.Combine(tempDir, $"bing_{todayStr}.jpg");
+            bool cachedIsBlacklisted = BlacklistManager.Instance.IsBlacklisted(cachedTodayFile);
 
-            // If already downloaded today and valid (>10KB), reuse it
-            if (File.Exists(cachedTodayFile) && new FileInfo(cachedTodayFile).Length > 10000)
+            if (!cachedIsBlacklisted && File.Exists(cachedTodayFile) && new FileInfo(cachedTodayFile).Length > 10000)
             {
-                if (!BlacklistManager.Instance.IsBlacklisted(cachedTodayFile))
-                {
-                    return cachedTodayFile;
-                }
+                return cachedTodayFile;
             }
 
-            const string archiveApiUrl = "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US";
-            using var request = new HttpRequestMessage(HttpMethod.Get, archiveApiUrl);
-            using var response = await SharedHttpClient.SendAsync(request, cancellationToken);
-            response.EnsureSuccessStatusCode();
-
-            var json = await response.Content.ReadAsStringAsync(cancellationToken);
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            if (root.TryGetProperty("images", out var images) && images.GetArrayLength() > 0)
+            using var doc = await FetchJsonAsync(ArchiveApiUrl, cancellationToken).ConfigureAwait(false);
+            if (doc is null || !doc.RootElement.TryGetProperty("images", out var images) || images.ValueKind != JsonValueKind.Array)
             {
-                foreach (var imgObj in images.EnumerateArray())
+                return null;
+            }
+
+            // A blacklisted daily file must not be overwritten in place, or it would be returned again.
+            var targetFile = cachedIsBlacklisted
+                ? Path.Combine(tempDir, $"bing_{Guid.NewGuid():N}.jpg")
+                : cachedTodayFile;
+
+            foreach (var imgObj in images.EnumerateArray())
+            {
+                var fullImageUrl = ResolveImageUrl(imgObj);
+                if (string.IsNullOrEmpty(fullImageUrl) || BlacklistManager.Instance.IsBlacklisted(fullImageUrl))
                 {
-                    string? urlSuffix = null;
-                    if (imgObj.TryGetProperty("url", out var urlProp))
-                    {
-                        urlSuffix = urlProp.GetString();
-                    }
-                    else if (imgObj.TryGetProperty("urlbase", out var urlBaseProp))
-                    {
-                        urlSuffix = urlBaseProp.GetString() + "_1920x1080.jpg";
-                    }
-
-                    if (!string.IsNullOrEmpty(urlSuffix))
-                    {
-                        var fullImageUrl = urlSuffix.StartsWith("http") ? urlSuffix : $"https://www.bing.com{urlSuffix}";
-                        if (!BlacklistManager.Instance.IsBlacklisted(fullImageUrl))
-                        {
-                            var targetFile = Path.Combine(tempDir, $"bing_{Guid.NewGuid():N}.jpg");
-                            var downloadedPath = await DownloadStreamToDiskAsync(fullImageUrl, targetFile, cancellationToken);
-                            if (!string.IsNullOrEmpty(downloadedPath))
-                            {
-                                string title = imgObj.TryGetProperty("title", out var tProp) ? tProp.GetString()?.Trim() ?? string.Empty : string.Empty;
-                                string copyright = imgObj.TryGetProperty("copyright", out var crProp) ? crProp.GetString()?.Trim() ?? string.Empty : string.Empty;
-                                string copyrightLink = imgObj.TryGetProperty("copyrightlink", out var clProp) ? clProp.GetString()?.Trim() ?? string.Empty : string.Empty;
-
-                                WallpaperMetadataManager.Instance.Register(new Models.WallpaperMetadata
-                                {
-                                    FilePath = downloadedPath,
-                                    Title = !string.IsNullOrEmpty(title) ? title : "Bing Daily Wallpaper",
-                                    Author = copyright,
-                                    SourceUrl = copyrightLink,
-                                    Provider = "BingDaily"
-                                });
-
-                                return downloadedPath;
-                            }
-                        }
-                    }
+                    continue;
                 }
+
+                var downloadedPath = await DownloadStreamToDiskAsync(fullImageUrl, targetFile, cancellationToken).ConfigureAwait(false);
+                if (string.IsNullOrEmpty(downloadedPath))
+                {
+                    continue;
+                }
+
+                CacheManager.EnforceRollingLimit(tempDir, MaxCachedCount, [downloadedPath]);
+                WallpaperMetadataManager.Instance.Register(new WallpaperMetadata
+                {
+                    FilePath = downloadedPath,
+                    Title = ReadString(imgObj, "title", "Bing Daily Wallpaper"),
+                    Author = ReadString(imgObj, "copyright"),
+                    SourceUrl = ReadString(imgObj, "copyrightlink"),
+                    Provider = ProviderName
+                });
+                return downloadedPath;
             }
         }
         catch (OperationCanceledException)
@@ -91,5 +73,22 @@ public class BingDailyImageProvider : BaseHttpImageProvider
         }
 
         return null;
+    }
+
+    private static string? ResolveImageUrl(JsonElement imgObj)
+    {
+        var urlSuffix = ReadString(imgObj, "url");
+        if (string.IsNullOrEmpty(urlSuffix))
+        {
+            var urlBase = ReadString(imgObj, "urlbase");
+            urlSuffix = string.IsNullOrEmpty(urlBase) ? string.Empty : urlBase + "_1920x1080.jpg";
+        }
+
+        if (string.IsNullOrEmpty(urlSuffix))
+        {
+            return null;
+        }
+
+        return urlSuffix.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? urlSuffix : $"https://www.bing.com{urlSuffix}";
     }
 }

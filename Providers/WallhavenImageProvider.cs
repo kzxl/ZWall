@@ -1,5 +1,4 @@
-﻿using System.Net.Http;
-using System.Text.Json;
+﻿using System.Text.Json;
 using ZWall.Models;
 using ZWall.Services;
 
@@ -7,10 +6,11 @@ namespace ZWall.Providers;
 
 public class WallhavenImageProvider : BaseHttpImageProvider
 {
+    private const string ProviderName = "Wallhaven";
+
     private readonly string _rawQuery;
     private readonly string _apiKey;
     private readonly TopicSelectionMode _topicMode;
-    private readonly Random _random = new();
 
     public WallhavenImageProvider(string? query, string? apiKey = "", TopicSelectionMode topicMode = TopicSelectionMode.Random)
     {
@@ -23,60 +23,27 @@ public class WallhavenImageProvider : BaseHttpImageProvider
     {
         try
         {
-            var currentTopic = TopicResolver.ResolveTopic(_rawQuery, _topicMode, "Wallhaven", "nature");
+            var currentTopic = TopicResolver.ResolveTopic(_rawQuery, _topicMode, ProviderName, "nature");
             var url = $"https://wallhaven.cc/api/v1/search?q={Uri.EscapeDataString(currentTopic)}&sorting=random&resolutions=1920x1080,2560x1440,3840x2160&purity=100";
             if (!string.IsNullOrEmpty(_apiKey))
             {
                 url += $"&apikey={Uri.EscapeDataString(_apiKey)}";
             }
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            using var response = await SharedHttpClient.SendAsync(request, cancellationToken);
-            response.EnsureSuccessStatusCode();
-
-            var json = await response.Content.ReadAsStringAsync(cancellationToken);
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            if (root.TryGetProperty("data", out var data) && data.GetArrayLength() > 0)
+            using var doc = await FetchJsonAsync(url, cancellationToken).ConfigureAwait(false);
+            if (doc is null || !doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
             {
-                var candidates = new List<(string Url, string Title, string Author, string SourceUrl)>();
-
-                foreach (var item in data.EnumerateArray())
-                {
-                    if (item.TryGetProperty("path", out var pathProp))
-                    {
-                        var imgUrl = pathProp.GetString();
-                        if (!string.IsNullOrEmpty(imgUrl) && !BlacklistManager.Instance.IsBlacklisted(imgUrl))
-                        {
-                            string id = item.TryGetProperty("id", out var idProp) ? idProp.GetString() ?? "" : "";
-                            string uploader = item.TryGetProperty("uploader", out var upEl) && upEl.TryGetProperty("username", out var uProp) ? uProp.GetString() ?? "" : "Wallhaven Community";
-                            string pageUrl = item.TryGetProperty("url", out var urlEl) ? urlEl.GetString() ?? "" : $"https://wallhaven.cc/w/{id}";
-                            string title = !string.IsNullOrEmpty(currentTopic) ? $"Wallhaven #{id} ({currentTopic})" : $"Wallhaven #{id}";
-
-                            candidates.Add((imgUrl, title, uploader, pageUrl));
-                        }
-                    }
-                }
-
-                if (candidates.Count > 0)
-                {
-                    var selected = candidates[_random.Next(candidates.Count)];
-                    var downloaded = await DownloadAndCacheImageAsync(selected.Url, "Wallhaven", cancellationToken);
-                    if (!string.IsNullOrEmpty(downloaded))
-                    {
-                        WallpaperMetadataManager.Instance.Register(new WallpaperMetadata
-                        {
-                            FilePath = downloaded,
-                            Title = selected.Title,
-                            Author = selected.Author,
-                            SourceUrl = selected.SourceUrl,
-                            Provider = "Wallhaven"
-                        });
-                        return downloaded;
-                    }
-                }
+                return null;
             }
+
+            var candidates = CollectCandidates(data, currentTopic);
+            if (candidates.Count == 0)
+            {
+                return null;
+            }
+
+            var selected = candidates[Random.Shared.Next(candidates.Count)];
+            return await DownloadAndRegisterAsync(selected.Url, ProviderName, ProviderName, selected.Title, selected.Author, selected.SourceUrl, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -88,5 +55,29 @@ public class WallhavenImageProvider : BaseHttpImageProvider
         }
 
         return null;
+    }
+
+    private static List<(string Url, string Title, string Author, string SourceUrl)> CollectCandidates(JsonElement data, string topic)
+    {
+        var candidates = new List<(string Url, string Title, string Author, string SourceUrl)>();
+        foreach (var item in data.EnumerateArray())
+        {
+            var imgUrl = ReadString(item, "path");
+            if (string.IsNullOrEmpty(imgUrl) || BlacklistManager.Instance.IsBlacklisted(imgUrl))
+            {
+                continue;
+            }
+
+            string id = ReadString(item, "id");
+            string uploader = item.TryGetProperty("uploader", out var upEl) && upEl.ValueKind == JsonValueKind.Object
+                ? ReadString(upEl, "username", "Wallhaven Community")
+                : "Wallhaven Community";
+            string pageUrl = ReadString(item, "url", $"https://wallhaven.cc/w/{id}");
+            string title = !string.IsNullOrEmpty(topic) ? $"Wallhaven #{id} ({topic})" : $"Wallhaven #{id}";
+
+            candidates.Add((imgUrl, title, uploader, pageUrl));
+        }
+
+        return candidates;
     }
 }
