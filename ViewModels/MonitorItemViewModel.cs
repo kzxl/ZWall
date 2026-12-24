@@ -205,11 +205,7 @@ public class MonitorItemViewModel : ViewModelBase
 
     public void SaveToSettingsConfig()
     {
-        var existing = _appSettings.Monitors.FirstOrDefault(m => 
-            (!string.IsNullOrEmpty(m.MonitorId) && m.MonitorId == MonitorId) ||
-            (!string.IsNullOrEmpty(m.DeviceName) && m.DeviceName == DeviceName));
-
-        var targetConfig = existing;
+        var targetConfig = _appSettings.FindMonitorConfig(MonitorId, DeviceName);
         if (targetConfig == null)
         {
             targetConfig = new MonitorConfig
@@ -238,6 +234,7 @@ public class MonitorItemViewModel : ViewModelBase
                 WallhavenQuery = string.IsNullOrWhiteSpace(CustomQuery) ? "nature" : CustomQuery.Trim(),
                 WallhavenApiKey = _appSettings.GlobalSource.WallhavenApiKey,
                 RedditSubreddit = string.IsNullOrWhiteSpace(CustomQuery) ? "wallpapers" : CustomQuery.Trim(),
+                RedditClientId = _appSettings.GlobalSource.RedditClientId,
                 UnsplashQuery = string.IsNullOrWhiteSpace(CustomQuery) ? "landscape" : CustomQuery.Trim(),
                 UnsplashApiKey = _appSettings.GlobalSource.UnsplashApiKey,
                 TopicMode = _appSettings.GlobalSource.TopicMode

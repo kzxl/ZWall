@@ -24,12 +24,13 @@ public partial class MainViewModel
         RefreshCacheStats();
 
         var source = _settings.GlobalSource;
-        SourceType = string.IsNullOrWhiteSpace(source.Type) ? "Pexels" : source.Type;
+        SourceType = string.IsNullOrWhiteSpace(source.Type) ? ProviderConfig.DefaultSourceType : source.Type;
         RedditSubreddit = string.IsNullOrWhiteSpace(source.RedditSubreddit) ? "wallpapers" : source.RedditSubreddit;
+        RedditClientId = source.RedditClientId ?? string.Empty;
         WallhavenQuery = string.IsNullOrWhiteSpace(source.WallhavenQuery) ? "nature" : source.WallhavenQuery;
         WallhavenApiKey = source.WallhavenApiKey ?? string.Empty;
         LocalFolderPath = source.LocalFolderPath ?? string.Empty;
-        PexelsApiKey = string.IsNullOrWhiteSpace(source.PexelsApiKey) ? ProviderConfig.DefaultPexelsApiKey : source.PexelsApiKey;
+        PexelsApiKey = source.PexelsApiKey ?? string.Empty;
         PexelsQuery = string.IsNullOrWhiteSpace(source.PexelsQuery) ? "nature" : source.PexelsQuery;
         TopicMode = source.TopicMode;
         UnsplashQuery = string.IsNullOrWhiteSpace(source.UnsplashQuery) ? "landscape" : source.UnsplashQuery;
@@ -49,9 +50,7 @@ public partial class MainViewModel
         var currentMonitors = WallpaperManager.GetMonitors();
         foreach (var m in currentMonitors)
         {
-            var saved = _settings.Monitors.FirstOrDefault(x =>
-                (!string.IsNullOrEmpty(x.MonitorId) && x.MonitorId == m.MonitorId) ||
-                (!string.IsNullOrEmpty(x.DeviceName) && x.DeviceName == m.DeviceName));
+            var saved = _settings.FindMonitorConfig(m.MonitorId, m.DeviceName);
 
             var vm = new MonitorItemViewModel(m, saved, _scheduler, _settings, (msg, sev) => ShowToast(msg, sev));
             Monitors.Add(vm);
@@ -73,16 +72,7 @@ public partial class MainViewModel
         _settings.MaxCachedImages = MaxCachedImages;
         _settings.ClearCacheOnExit = ClearCacheOnExit;
 
-        _settings.GlobalSource.Type = SourceType;
-        _settings.GlobalSource.RedditSubreddit = string.IsNullOrWhiteSpace(RedditSubreddit) ? "wallpapers" : RedditSubreddit.Trim();
-        _settings.GlobalSource.WallhavenQuery = string.IsNullOrWhiteSpace(WallhavenQuery) ? "nature" : WallhavenQuery.Trim();
-        _settings.GlobalSource.WallhavenApiKey = WallhavenApiKey.Trim();
-        _settings.GlobalSource.LocalFolderPath = LocalFolderPath.Trim();
-        _settings.GlobalSource.PexelsApiKey = string.IsNullOrWhiteSpace(PexelsApiKey) ? ProviderConfig.DefaultPexelsApiKey : PexelsApiKey.Trim();
-        _settings.GlobalSource.PexelsQuery = string.IsNullOrWhiteSpace(PexelsQuery) ? "nature" : PexelsQuery.Trim();
-        _settings.GlobalSource.TopicMode = TopicMode;
-        _settings.GlobalSource.UnsplashQuery = string.IsNullOrWhiteSpace(UnsplashQuery) ? "landscape" : UnsplashQuery.Trim();
-        _settings.GlobalSource.UnsplashApiKey = UnsplashApiKey.Trim();
+        _settings.GlobalSource = BuildCurrentProviderConfig();
 
         foreach (var m in Monitors)
         {
@@ -183,24 +173,7 @@ public partial class MainViewModel
         }
     }
 
-    private void OpenCurrentInExplorer()
-    {
-        var currentImg = _scheduler.GetCurrentActiveWallpaperPath();
-        if (string.IsNullOrEmpty(currentImg) || !File.Exists(currentImg))
-        {
-            TrayIconService.OpenCacheFolder();
-            return;
-        }
-
-        try
-        {
-            Process.Start("explorer.exe", $"/select,\"{currentImg}\"");
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[MainViewModel] Could not open Explorer: {ex.Message}");
-        }
-    }
+    private void OpenCurrentInExplorer() => TrayIconService.OpenInExplorer(_scheduler.GetCurrentActiveWallpaperPath());
 
     private void RefreshCacheStats()
     {
@@ -265,17 +238,23 @@ public partial class MainViewModel
         return new ProviderConfig
         {
             Type = SourceType,
-            RedditSubreddit = string.IsNullOrWhiteSpace(RedditSubreddit) ? "wallpapers" : RedditSubreddit.Trim(),
-            WallhavenQuery = string.IsNullOrWhiteSpace(WallhavenQuery) ? "nature" : WallhavenQuery.Trim(),
+            RedditSubreddit = TrimOrDefault(RedditSubreddit, "wallpapers"),
+            RedditClientId = RedditClientId.Trim(),
+            WallhavenQuery = TrimOrDefault(WallhavenQuery, "nature"),
             WallhavenApiKey = WallhavenApiKey.Trim(),
             LocalFolderPath = LocalFolderPath.Trim(),
-            PexelsApiKey = string.IsNullOrWhiteSpace(PexelsApiKey) ? ProviderConfig.DefaultPexelsApiKey : PexelsApiKey.Trim(),
-            PexelsQuery = string.IsNullOrWhiteSpace(PexelsQuery) ? "nature" : PexelsQuery.Trim(),
+            PexelsApiKey = PexelsApiKey.Trim(),
+            PexelsQuery = TrimOrDefault(PexelsQuery, "nature"),
             TopicMode = TopicMode,
-            UnsplashQuery = string.IsNullOrWhiteSpace(UnsplashQuery) ? "landscape" : UnsplashQuery.Trim(),
-            UnsplashApiKey = UnsplashApiKey.Trim()
+            UnsplashQuery = TrimOrDefault(UnsplashQuery, "landscape"),
+            UnsplashApiKey = UnsplashApiKey.Trim(),
+            // No UI field: carry over the key edited in settings.json.
+            NasaApiKey = _settings.GlobalSource.NasaApiKey
         };
     }
+
+    private static string TrimOrDefault(string value, string fallback) =>
+        string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
 
     private async Task TestSampleAsync()
     {

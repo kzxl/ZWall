@@ -116,7 +116,8 @@ public static class WallpaperManager
             int w = rect.Right - rect.Left;
             int h = rect.Bottom - rect.Top;
 
-            var matchingScreen = allScreens.FirstOrDefault(s => s.Bounds.Width == w && s.Bounds.Height == h)
+            // Match by position: identical monitors share a size, so size alone maps them all to one screen.
+            var matchingScreen = allScreens.FirstOrDefault(s => s.Bounds.Left == rect.Left && s.Bounds.Top == rect.Top)
                                   ?? (i < allScreens.Length ? allScreens[i] : null);
 
             var deviceName = matchingScreen?.DeviceName ?? $"\\\\.\\DISPLAY{i + 1}";

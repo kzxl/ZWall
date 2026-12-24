@@ -33,6 +33,8 @@ public partial class MainViewModel
     public string SourceUnsplashText => LocalizationManager.Get("UI_SourceUnsplash");
 
     public string RedditSubLabelText => LocalizationManager.Get("UI_RedditSub");
+    public string RedditClientIdLabelText => LocalizationManager.Get("UI_RedditClientId");
+    public string RedditClientIdHelpText => LocalizationManager.Get("UI_RedditClientIdHelp");
     public string WallhavenQueryLabelText => LocalizationManager.Get("UI_WallhavenQuery");
     public string WallhavenApiKeyLabelText => LocalizationManager.Get("UI_WallhavenApiKey");
     public string LocalFolderPathLabelText => LocalizationManager.Get("UI_LocalFolderPath");

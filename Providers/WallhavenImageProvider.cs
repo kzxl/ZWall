@@ -24,13 +24,7 @@ public class WallhavenImageProvider : BaseHttpImageProvider
         try
         {
             var currentTopic = TopicResolver.ResolveTopic(_rawQuery, _topicMode, ProviderName, "nature");
-            var url = $"https://wallhaven.cc/api/v1/search?q={Uri.EscapeDataString(currentTopic)}&sorting=random&resolutions=1920x1080,2560x1440,3840x2160&purity=100";
-            if (!string.IsNullOrEmpty(_apiKey))
-            {
-                url += $"&apikey={Uri.EscapeDataString(_apiKey)}";
-            }
-
-            using var doc = await FetchJsonAsync(url, cancellationToken).ConfigureAwait(false);
+            using var doc = await FetchJsonAsync(BuildSearchUrl(currentTopic, _apiKey), cancellationToken).ConfigureAwait(false);
             if (doc is null || !doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
             {
                 return null;
@@ -55,6 +49,13 @@ public class WallhavenImageProvider : BaseHttpImageProvider
         }
 
         return null;
+    }
+
+    // A minimum size plus widescreen ratios keeps non-standard sizes (e.g. 4000x2250) that an exact resolution list drops.
+    internal static string BuildSearchUrl(string topic, string apiKey)
+    {
+        var url = $"https://wallhaven.cc/api/v1/search?q={Uri.EscapeDataString(topic)}&sorting=random&atleast=1920x1080&ratios=16x9,16x10&purity=100";
+        return string.IsNullOrEmpty(apiKey) ? url : $"{url}&apikey={Uri.EscapeDataString(apiKey)}";
     }
 
     private static List<(string Url, string Title, string Author, string SourceUrl)> CollectCandidates(JsonElement data, string topic)

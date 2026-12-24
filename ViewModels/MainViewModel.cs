@@ -12,7 +12,10 @@ namespace ZWall.ViewModels;
 /// <summary>
 /// Main window state. Split into partial files:
 /// <list type="bullet">
-/// <item><c>MainViewModel.cs</c> — fields, lifecycle, callbacks, observable state.</item>
+/// <item><c>MainViewModel.cs</c> — commands, lifecycle, callbacks, general settings state.</item>
+/// <item><c>MainViewModel.Sources.cs</c> — image source selection, topics, and API keys.</item>
+/// <item><c>MainViewModel.Preview.cs</c> — current wallpaper preview and live video state.</item>
+/// <item><c>MainViewModel.Status.cs</c> — toast notifications and retry.</item>
 /// <item><c>MainViewModel.Localization.cs</c> — localized display strings and language refresh.</item>
 /// <item><c>MainViewModel.Actions.cs</c> — command handlers and settings persistence.</item>
 /// </list>
@@ -31,32 +34,15 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     // Settings state
     private WallpaperMode _mode;
     private WallpaperScale _scale;
-    private string _sourceType = "Pexels";
-    private string _redditSubreddit = "wallpapers";
-    private string _wallhavenQuery = "nature";
-    private string _wallhavenApiKey = string.Empty;
-    private string _localFolderPath = string.Empty;
-    private string _pexelsApiKey = ProviderConfig.DefaultPexelsApiKey;
-    private string _pexelsQuery = "nature";
-    private string _unsplashQuery = "landscape";
-    private string _unsplashApiKey = string.Empty;
     private int _intervalMinutes = 15;
     private bool _autoStart = true;
     private string _language = "bilingual";
     private int _blacklistCount;
 
     // Live preview & status
-    private string? _currentWallpaperPath;
     private bool _isChangingWallpaper;
     private string _providerDescription = string.Empty;
     private string _changeNowButtonText = LocalizationManager.Get("UI_ChangeNowBtn");
-
-    // In-window toast / InfoBar
-    private string _statusMessage = string.Empty;
-    private string _statusSeverity = "Info"; // "Success", "Info", "Warning", "Error"
-    private bool _isStatusVisible;
-    private readonly System.Windows.Threading.DispatcherTimer _toastTimer;
-    private Func<Task>? _lastFailedAction;
 
     // Playback state
     private bool _isPaused;
@@ -125,32 +111,9 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         ChangeNowCommand = new AsyncRelayCommand(ChangeWallpaperNowAsync, () => !IsChangingWallpaper);
         SaveCommand = new RelayCommand(SaveSettings);
 
-        SelectPexelsTagCommand = new RelayCommand(p =>
-        {
-            if (p is string tag && !string.IsNullOrWhiteSpace(tag))
-            {
-                PexelsQuery = TopicResolver.ToggleTopic(PexelsQuery, tag);
-                ShowTopicToast("Pexels", PexelsQuery);
-            }
-        });
-
-        SelectRedditTagCommand = new RelayCommand(p =>
-        {
-            if (p is string sub && !string.IsNullOrWhiteSpace(sub))
-            {
-                RedditSubreddit = TopicResolver.ToggleTopic(RedditSubreddit, sub);
-                ShowTopicToast("Subreddit", RedditSubreddit);
-            }
-        });
-
-        SelectWallhavenTagCommand = new RelayCommand(p =>
-        {
-            if (p is string q && !string.IsNullOrWhiteSpace(q))
-            {
-                WallhavenQuery = TopicResolver.ToggleTopic(WallhavenQuery, q);
-                ShowTopicToast("Wallhaven", WallhavenQuery);
-            }
-        });
+        SelectPexelsTagCommand = CreateTopicCommand("Pexels", () => PexelsQuery, v => PexelsQuery = v);
+        SelectRedditTagCommand = CreateTopicCommand("Subreddit", () => RedditSubreddit, v => RedditSubreddit = v);
+        SelectWallhavenTagCommand = CreateTopicCommand("Wallhaven", () => WallhavenQuery, v => WallhavenQuery = v);
 
         ClearCurrentTopicsCommand = new RelayCommand(() =>
         {
@@ -223,11 +186,6 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _toastTimer.Tick -= OnToastTimerTick;
 
         GC.SuppressFinalize(this);
-    }
-
-    private void ShowTopicToast(string sourceLabel, string topics)
-    {
-        ShowToast(string.Format(LocalizationManager.Get("Msg_TopicUpdated"), sourceLabel, topics), "Info");
     }
 
     private void OnCountdownTimerTick(object? sender, EventArgs e) => UpdateCountdownText();
@@ -318,215 +276,6 @@ public partial class MainViewModel : ViewModelBase, IDisposable
     public bool IsTabDisplays => SelectedTabIndex == 1;
     public bool IsTabSettings => SelectedTabIndex == 2;
     public bool IsTabLiveVideo => SelectedTabIndex == 3;
-
-    #endregion
-
-    #region Live Video Wallpaper Properties
-
-    private string _liveVideoPath = string.Empty;
-    public string LiveVideoPath
-    {
-        get => _liveVideoPath;
-        set => SetProperty(ref _liveVideoPath, value);
-    }
-
-    private bool _isLiveWallpaperRunning;
-    public bool IsLiveWallpaperRunning
-    {
-        get => _isLiveWallpaperRunning;
-        set
-        {
-            if (SetProperty(ref _isLiveWallpaperRunning, value))
-            {
-                OnPropertyChanged(nameof(LiveWallpaperActionBtnText));
-                OnPropertyChanged(nameof(LiveWallpaperStatusText));
-            }
-        }
-    }
-
-    public bool LivePauseOnFullscreen
-    {
-        get => _liveWallpaper.PauseOnFullscreen;
-        set { _liveWallpaper.PauseOnFullscreen = value; OnPropertyChanged(); }
-    }
-
-    public bool LivePauseOnBattery
-    {
-        get => _liveWallpaper.PauseOnBattery;
-        set { _liveWallpaper.PauseOnBattery = value; OnPropertyChanged(); }
-    }
-
-    public double LiveVolume
-    {
-        get => _liveWallpaper.Volume;
-        set
-        {
-            _liveWallpaper.Volume = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(LiveVolumePercentText));
-        }
-    }
-
-    public string LiveVolumePercentText => $"{(int)Math.Round(LiveVolume * 100)}%";
-
-    public string LiveWallpaperActionBtnText => IsLiveWallpaperRunning ? LocalizationManager.Get("UI_LiveStopBtn") : LocalizationManager.Get("UI_LiveStartBtn");
-
-    public string LiveWallpaperStatusText => IsLiveWallpaperRunning ? LocalizationManager.Get("UI_LiveStatusRunning") : LocalizationManager.Get("UI_LiveStatusStopped");
-
-    #endregion
-
-    #region Live Wallpaper Preview Properties
-
-    public string? CurrentWallpaperPath
-    {
-        get => _currentWallpaperPath;
-        set
-        {
-            if (SetProperty(ref _currentWallpaperPath, value))
-            {
-                OnPropertyChanged(nameof(HasCurrentWallpaper));
-                OnPropertyChanged(nameof(CurrentWallpaperFileName));
-                OnPropertyChanged(nameof(CurrentWallpaperTitle));
-                OnPropertyChanged(nameof(CurrentWallpaperAuthor));
-                OnPropertyChanged(nameof(HasWallpaperAuthor));
-                OnPropertyChanged(nameof(CurrentWallpaperAuthorDisplay));
-                OnPropertyChanged(nameof(CurrentWallpaperDetails));
-            }
-        }
-    }
-
-    public bool HasCurrentWallpaper => !string.IsNullOrEmpty(CurrentWallpaperPath) && File.Exists(CurrentWallpaperPath);
-
-    public string CurrentWallpaperFileName
-    {
-        get
-        {
-            if (string.IsNullOrEmpty(CurrentWallpaperPath)) return LocalizationManager.Get("UI_NoWallpaperTitle");
-            return Path.GetFileName(CurrentWallpaperPath);
-        }
-    }
-
-    public string CurrentWallpaperTitle
-    {
-        get
-        {
-            if (string.IsNullOrEmpty(CurrentWallpaperPath)) return LocalizationManager.Get("UI_NoWallpaperTitle");
-            var meta = WallpaperMetadataManager.Instance.GetMetadata(CurrentWallpaperPath);
-            if (meta != null && !string.IsNullOrWhiteSpace(meta.Title))
-            {
-                return meta.Title;
-            }
-            return Path.GetFileNameWithoutExtension(CurrentWallpaperPath);
-        }
-    }
-
-    public string CurrentWallpaperAuthor
-    {
-        get
-        {
-            if (string.IsNullOrEmpty(CurrentWallpaperPath)) return string.Empty;
-            var meta = WallpaperMetadataManager.Instance.GetMetadata(CurrentWallpaperPath);
-            if (meta != null && !string.IsNullOrWhiteSpace(meta.Author))
-            {
-                return meta.Author;
-            }
-            return string.Empty;
-        }
-    }
-
-    public bool HasWallpaperAuthor => !string.IsNullOrEmpty(CurrentWallpaperAuthor);
-
-    public string CurrentWallpaperAuthorDisplay => HasWallpaperAuthor ? CurrentWallpaperAuthor : string.Empty;
-
-    public string CurrentWallpaperDetails
-    {
-        get
-        {
-            if (string.IsNullOrEmpty(CurrentWallpaperPath) || !File.Exists(CurrentWallpaperPath))
-            {
-                return LocalizationManager.Get("UI_WaitingAutoSwitch");
-            }
-            try
-            {
-                var fi = new FileInfo(CurrentWallpaperPath);
-                double sizeKb = fi.Length / 1024.0;
-                var meta = WallpaperMetadataManager.Instance.GetMetadata(CurrentWallpaperPath);
-                string provider = !string.IsNullOrEmpty(meta?.Provider) ? meta.Provider : SourceType;
-                return string.Format(LocalizationManager.Get("UI_DetailsFormat"), provider, sizeKb, fi.LastWriteTime);
-            }
-            catch
-            {
-                return string.Format(LocalizationManager.Get("UI_DetailsSourceOnly"), SourceType);
-            }
-        }
-    }
-
-    #endregion
-
-    #region Status Toast / InfoBar Properties
-
-    public string StatusMessage
-    {
-        get => _statusMessage;
-        set => SetProperty(ref _statusMessage, value);
-    }
-
-    public string StatusSeverity
-    {
-        get => _statusSeverity;
-        set => SetProperty(ref _statusSeverity, value);
-    }
-
-    public bool IsStatusVisible
-    {
-        get => _isStatusVisible;
-        set => SetProperty(ref _isStatusVisible, value);
-    }
-
-    public bool HasRetryAction => _lastFailedAction != null;
-
-    public void ShowToast(string message, string severity = "Success", Func<Task>? retryAction = null)
-    {
-        _toastTimer.Stop();
-
-        StatusMessage = message;
-        StatusSeverity = severity;
-        IsStatusVisible = true;
-        _lastFailedAction = retryAction;
-        OnPropertyChanged(nameof(HasRetryAction));
-
-        if (string.Equals(severity, "Success", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(severity, "Info", StringComparison.OrdinalIgnoreCase))
-        {
-            _toastTimer.Start();
-        }
-    }
-
-    private void OnToastTimerTick(object? sender, EventArgs e)
-    {
-        _toastTimer.Stop();
-        IsStatusVisible = false;
-        _lastFailedAction = null;
-        OnPropertyChanged(nameof(HasRetryAction));
-    }
-
-    private void DismissStatus()
-    {
-        _toastTimer.Stop();
-        IsStatusVisible = false;
-        _lastFailedAction = null;
-        OnPropertyChanged(nameof(HasRetryAction));
-    }
-
-    private async Task RetryLastActionAsync()
-    {
-        var action = _lastFailedAction;
-        if (action == null) return;
-
-        _lastFailedAction = null;
-        OnPropertyChanged(nameof(HasRetryAction));
-        await action();
-    }
 
     #endregion
 
@@ -634,158 +383,7 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         };
     }
 
-    public string SourceType
-    {
-        get => _sourceType;
-        set
-        {
-            if (SetProperty(ref _sourceType, value))
-            {
-                OnPropertyChanged(nameof(IsSourceBing));
-                OnPropertyChanged(nameof(IsSourceReddit));
-                OnPropertyChanged(nameof(IsSourceWallhaven));
-                OnPropertyChanged(nameof(IsSourceNasa));
-                OnPropertyChanged(nameof(IsSourceLocal));
-                OnPropertyChanged(nameof(IsSourcePexels));
-                OnPropertyChanged(nameof(IsSourceUnsplash));
-
-                OnPropertyChanged(nameof(IsRedditPanelVisible));
-                OnPropertyChanged(nameof(IsWallhavenPanelVisible));
-                OnPropertyChanged(nameof(IsLocalPanelVisible));
-                OnPropertyChanged(nameof(IsPexelsPanelVisible));
-                OnPropertyChanged(nameof(IsUnsplashPanelVisible));
-                OnPropertyChanged(nameof(IsTopicSupportedSource));
-
-                UpdateProviderDescription();
-            }
-        }
-    }
-
-    public bool IsSourceBing
-    {
-        get => string.Equals(SourceType, "BingDaily", StringComparison.OrdinalIgnoreCase);
-        set { if (value) SourceType = "BingDaily"; }
-    }
-
-    public bool IsSourceReddit
-    {
-        get => string.Equals(SourceType, "Reddit", StringComparison.OrdinalIgnoreCase);
-        set { if (value) SourceType = "Reddit"; }
-    }
-
-    public bool IsSourceWallhaven
-    {
-        get => string.Equals(SourceType, "Wallhaven", StringComparison.OrdinalIgnoreCase);
-        set { if (value) SourceType = "Wallhaven"; }
-    }
-
-    public bool IsSourceNasa
-    {
-        get => string.Equals(SourceType, "Nasa", StringComparison.OrdinalIgnoreCase);
-        set { if (value) SourceType = "Nasa"; }
-    }
-
-    public bool IsSourceLocal
-    {
-        get => string.Equals(SourceType, "Local", StringComparison.OrdinalIgnoreCase);
-        set { if (value) SourceType = "Local"; }
-    }
-
-    public bool IsSourcePexels
-    {
-        get => string.Equals(SourceType, "Pexels", StringComparison.OrdinalIgnoreCase);
-        set { if (value) SourceType = "Pexels"; }
-    }
-
-    public bool IsSourceUnsplash
-    {
-        get => string.Equals(SourceType, "Unsplash", StringComparison.OrdinalIgnoreCase);
-        set { if (value) SourceType = "Unsplash"; }
-    }
-
-    public bool IsRedditPanelVisible => IsSourceReddit;
-    public bool IsWallhavenPanelVisible => IsSourceWallhaven;
-    public bool IsLocalPanelVisible => IsSourceLocal;
-    public bool IsPexelsPanelVisible => IsSourcePexels;
-    public bool IsUnsplashPanelVisible => IsSourceUnsplash;
-    public bool IsTopicSupportedSource => IsSourcePexels || IsSourceWallhaven || IsSourceReddit || IsSourceUnsplash;
-
     public bool HasMonitors => Monitors.Count > 0;
-
-    public string RedditSubreddit
-    {
-        get => _redditSubreddit;
-        set => SetProperty(ref _redditSubreddit, value);
-    }
-
-    public string WallhavenQuery
-    {
-        get => _wallhavenQuery;
-        set => SetProperty(ref _wallhavenQuery, value);
-    }
-
-    public string WallhavenApiKey
-    {
-        get => _wallhavenApiKey;
-        set => SetProperty(ref _wallhavenApiKey, value);
-    }
-
-    public string LocalFolderPath
-    {
-        get => _localFolderPath;
-        set => SetProperty(ref _localFolderPath, value);
-    }
-
-    public string PexelsApiKey
-    {
-        get => _pexelsApiKey;
-        set => SetProperty(ref _pexelsApiKey, value);
-    }
-
-    public string PexelsQuery
-    {
-        get => _pexelsQuery;
-        set => SetProperty(ref _pexelsQuery, value);
-    }
-
-    private TopicSelectionMode _topicMode = TopicSelectionMode.Random;
-
-    public TopicSelectionMode TopicMode
-    {
-        get => _topicMode;
-        set
-        {
-            if (SetProperty(ref _topicMode, value))
-            {
-                OnPropertyChanged(nameof(IsTopicModeRandom));
-                OnPropertyChanged(nameof(IsTopicModeSequential));
-            }
-        }
-    }
-
-    public bool IsTopicModeRandom
-    {
-        get => TopicMode == TopicSelectionMode.Random;
-        set { if (value) TopicMode = TopicSelectionMode.Random; }
-    }
-
-    public bool IsTopicModeSequential
-    {
-        get => TopicMode == TopicSelectionMode.Sequential;
-        set { if (value) TopicMode = TopicSelectionMode.Sequential; }
-    }
-
-    public string UnsplashQuery
-    {
-        get => _unsplashQuery;
-        set => SetProperty(ref _unsplashQuery, value);
-    }
-
-    public string UnsplashApiKey
-    {
-        get => _unsplashApiKey;
-        set => SetProperty(ref _unsplashApiKey, value);
-    }
 
     public int IntervalMinutes
     {

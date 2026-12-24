@@ -56,8 +56,8 @@ public class Scheduler : IDisposable
 
         if (_timer != null)
         {
-            _timer.Interval = Math.Max(1, _settings.IntervalMinutes) * 60 * 1000.0;
-            NextChangeTime = DateTime.Now.AddMinutes(Math.Max(1, _settings.IntervalMinutes));
+            _timer.Interval = Interval.TotalMilliseconds;
+            ResetNextChangeTime();
         }
 
         WallpaperManager.SetPosition(_settings.Scale);
@@ -73,12 +73,14 @@ public class Scheduler : IDisposable
         else
         {
             _timer?.Start();
-            NextChangeTime = DateTime.Now.AddMinutes(Math.Max(1, _settings.IntervalMinutes));
+            ResetNextChangeTime();
         }
         OnPauseStateChanged?.Invoke(IsPaused);
     }
 
-    public static IImageProvider CreateProvider(ProviderConfig config) => ImageProviderFactory.Instance.CreateProvider(config);
+    private TimeSpan Interval => TimeSpan.FromMinutes(Math.Max(1, _settings.IntervalMinutes));
+    private void ResetNextChangeTime() => NextChangeTime = DateTime.Now + Interval;
+
     public IImageProvider ResolveProvider(ProviderConfig config) => _providerFactory.CreateProvider(config);
 
     public void Start(bool isBootDelayed = false)
@@ -99,9 +101,8 @@ public class Scheduler : IDisposable
         }
         _ = Task.Run(() => RunInitialChangeAsync(applyBootDelay, lifecycleToken));
 
-        var intervalMs = Math.Max(1, _settings.IntervalMinutes) * 60 * 1000.0;
-        NextChangeTime = DateTime.Now.AddMinutes(Math.Max(1, _settings.IntervalMinutes));
-        _timer = new System.Timers.Timer(intervalMs);
+        ResetNextChangeTime();
+        _timer = new System.Timers.Timer(Interval);
         _timer.Elapsed += OnTimerElapsed;
         _timer.AutoReset = true;
         _timer.Start();
@@ -147,17 +148,13 @@ public class Scheduler : IDisposable
 
             if (anySuccess)
             {
-                NextChangeTime = DateTime.Now.AddMinutes(Math.Max(1, _settings.IntervalMinutes));
+                ResetNextChangeTime();
                 OnWallpaperChanged?.Invoke();
             }
 
             return anySuccess;
         }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-        catch (ObjectDisposedException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
             return false;
         }
@@ -363,9 +360,7 @@ public class Scheduler : IDisposable
 
     private ProviderConfig ResolveSourceConfig(MonitorInfoItem monitor)
     {
-        var monConfig = _settings.Monitors.FirstOrDefault(m =>
-            (!string.IsNullOrEmpty(m.MonitorId) && m.MonitorId == monitor.MonitorId) ||
-            (!string.IsNullOrEmpty(m.DeviceName) && m.DeviceName == monitor.DeviceName));
+        var monConfig = _settings.FindMonitorConfig(monitor.MonitorId, monitor.DeviceName);
 
         return monConfig?.Source != null && !string.Equals(monConfig.Source.Type, "UseGlobal", StringComparison.OrdinalIgnoreCase)
             ? monConfig.Source
@@ -464,11 +459,7 @@ public class Scheduler : IDisposable
         {
             return await _wallpaperLock.WaitAsync(0, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
-        catch (ObjectDisposedException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
             return false;
         }

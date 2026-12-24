@@ -6,8 +6,6 @@ namespace ZWall.Providers;
 
 public class PexelsImageProvider : BaseHttpImageProvider
 {
-    public const string DefaultApiKey = ProviderConfig.DefaultPexelsApiKey;
-
     private const string ProviderName = "Pexels";
 
     private readonly string _apiKey;
@@ -16,13 +14,19 @@ public class PexelsImageProvider : BaseHttpImageProvider
 
     public PexelsImageProvider(string? apiKey, string? query, TopicSelectionMode topicMode = TopicSelectionMode.Random)
     {
-        _apiKey = string.IsNullOrWhiteSpace(apiKey) ? DefaultApiKey : apiKey.Trim();
+        _apiKey = apiKey?.Trim() ?? string.Empty;
         _rawQuery = string.IsNullOrWhiteSpace(query) ? "nature" : query.Trim();
         _topicMode = topicMode;
     }
 
     public override async Task<string?> GetNextImagePathAsync(CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrEmpty(_apiKey))
+        {
+            System.Diagnostics.Debug.WriteLine("[PexelsImageProvider] No API key configured.");
+            return null;
+        }
+
         try
         {
             string currentTopic = TopicResolver.ResolveTopic(_rawQuery, _topicMode, ProviderName, "nature");

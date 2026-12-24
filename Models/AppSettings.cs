@@ -1,7 +1,11 @@
 ﻿using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using ZWall.Services;
 
 namespace ZWall.Models;
 
@@ -30,19 +34,25 @@ public enum TopicSelectionMode
 
 public class ProviderConfig
 {
-    public const string DefaultPexelsApiKey = "3zV2AOzguJiTCbhfkJ23RX9OKmVTECdaHr4K25jL184ojUFwz4KrOJA2";
+    public const string DefaultSourceType = "BingDaily";
 
-    public string Type { get; set; } = "Pexels"; // "Pexels", "BingDaily", "Reddit", "Wallhaven", "Nasa", "Local", "Unsplash"
+    public string Type { get; set; } = DefaultSourceType; // "Pexels", "BingDaily", "Reddit", "Wallhaven", "Nasa", "Local", "Unsplash"
     public string LocalFolderPath { get; set; } = string.Empty;
-    public string PexelsApiKey { get; set; } = DefaultPexelsApiKey;
+    [JsonConverter(typeof(ProtectedStringConverter))]
+    public string PexelsApiKey { get; set; } = string.Empty;
     public string PexelsQuery { get; set; } = "nature";
     public TopicSelectionMode TopicMode { get; set; } = TopicSelectionMode.Random;
 
     // New Providers Config
     public string RedditSubreddit { get; set; } = "wallpapers"; // "wallpapers", "EarthPorn", "spaceporn", "AnimeWallpaper"
+    [JsonConverter(typeof(ProtectedStringConverter))]
+    public string RedditClientId { get; set; } = string.Empty;
     public string WallhavenQuery { get; set; } = "nature";      // "nature", "anime", "cyberpunk", "landscape"
+    [JsonConverter(typeof(ProtectedStringConverter))]
     public string WallhavenApiKey { get; set; } = string.Empty;
+    [JsonConverter(typeof(ProtectedStringConverter))]
     public string NasaApiKey { get; set; } = "DEMO_KEY";
+    [JsonConverter(typeof(ProtectedStringConverter))]
     public string UnsplashApiKey { get; set; } = string.Empty;
     public string UnsplashQuery { get; set; } = "nature";
 }
@@ -100,41 +110,63 @@ public class AppSettings
     // Cấu hình riêng cho từng màn hình khi ở chế độ PerMonitor
     public List<MonitorConfig> Monitors { get; set; } = new();
 
-    // Thuộc tính tương thích ngược với bản cũ
+    /// <summary>Returns the saved config for a monitor, preferring the stable monitor ID over the device name.</summary>
+    public MonitorConfig? FindMonitorConfig(string? monitorId, string? deviceName)
+    {
+        if (!string.IsNullOrEmpty(monitorId))
+        {
+            var byId = Monitors.FirstOrDefault(m => m.MonitorId == monitorId);
+            if (byId != null) return byId;
+        }
+
+        // Device names can repeat or shift between sessions, so they only identify entries saved without an ID.
+        if (string.IsNullOrEmpty(deviceName)) return null;
+        return Monitors.FirstOrDefault(m => m.DeviceName == deviceName &&
+            (string.IsNullOrEmpty(m.MonitorId) || string.IsNullOrEmpty(monitorId)));
+    }
+
+    // Thuộc tính tương thích ngược với bản cũ: chỉ đọc từ file cũ, không bao giờ ghi lại.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? SourceType
     {
-        get => GlobalSource.Type;
+        get => null;
         set { if (value != null) GlobalSource.Type = value; }
     }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? LocalFolderPath
     {
-        get => GlobalSource.LocalFolderPath;
+        get => null;
         set { if (value != null) GlobalSource.LocalFolderPath = value; }
     }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PexelsApiKey
     {
-        get => GlobalSource.PexelsApiKey;
+        get => null;
         set { if (value != null) GlobalSource.PexelsApiKey = value; }
     }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PexelsQuery
     {
-        get => GlobalSource.PexelsQuery;
+        get => null;
         set { if (value != null) GlobalSource.PexelsQuery = value; }
     }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public TopicSelectionMode? TopicMode
     {
-        get => GlobalSource.TopicMode;
+        get => null;
         set { if (value.HasValue) GlobalSource.TopicMode = value.Value; }
     }
+
+    // SHA-256 of the Pexels key that used to ship in source and was published; it is revoked.
+    private const string RevokedPexelsKeySha256 = "7646A3F25CA90C4A6195FECE603559BE54A7026F411B8344655401C0A5580B1E";
+
+    private static readonly Regex PlainSecretPattern = new(
+        "\"(PexelsApiKey|RedditClientId|WallhavenApiKey|NasaApiKey|UnsplashApiKey)\"\\s*:\\s*\"(?!" + SecretProtector.Prefix + ")[^\"]+\"",
+        RegexOptions.Compiled);
 
     public static AppSettings Load()
     {
@@ -147,19 +179,10 @@ public class AppSettings
                 var settings = JsonSerializer.Deserialize<AppSettings>(json);
                 if (settings != null)
                 {
-                    if (string.IsNullOrWhiteSpace(settings.GlobalSource.PexelsApiKey))
+                    settings.ClearRevokedKeys();
+                    if (PlainSecretPattern.IsMatch(json))
                     {
-                        settings.GlobalSource.PexelsApiKey = ProviderConfig.DefaultPexelsApiKey;
-                    }
-                    if (settings.Monitors != null)
-                    {
-                        foreach (var mon in settings.Monitors)
-                        {
-                            if (mon.Source != null && string.IsNullOrWhiteSpace(mon.Source.PexelsApiKey))
-                            {
-                                mon.Source.PexelsApiKey = ProviderConfig.DefaultPexelsApiKey;
-                            }
-                        }
+                        settings.TrySaveEncrypted();
                     }
                     return settings;
                 }
@@ -171,6 +194,33 @@ public class AppSettings
         }
         return new AppSettings();
     }
+
+    private void TrySaveEncrypted()
+    {
+        try
+        {
+            Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"[AppSettings] Failed to re-save settings with encrypted keys: {ex.Message}");
+        }
+    }
+
+    internal void ClearRevokedKeys()
+    {
+        foreach (var source in (Monitors ?? []).Select(m => m.Source).Append(GlobalSource))
+        {
+            if (source != null && IsRevokedPexelsKey(source.PexelsApiKey))
+            {
+                source.PexelsApiKey = string.Empty;
+            }
+        }
+    }
+
+    internal static bool IsRevokedPexelsKey(string? key) =>
+        !string.IsNullOrEmpty(key) &&
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.Trim()))) == RevokedPexelsKeySha256;
 
     public void Save()
     {

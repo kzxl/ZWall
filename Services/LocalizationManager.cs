@@ -89,7 +89,7 @@ public static class LocalizationManager
         { "UI_BadgeOffline", ("Offline", "Ngoại tuyến") },
 
         // Card Descriptions
-        { "UI_CardPexelsDesc", ("High quality photography by keywords (Key included).", "Ảnh chất lượng cao theo từ khóa (Đã có sẵn key).") },
+        { "UI_CardPexelsDesc", ("High quality photography by keywords (free API key required).", "Ảnh chất lượng cao theo từ khóa (cần API key miễn phí).") },
         { "UI_CardBingDesc", ("Official Microsoft Bing Ultra HD wallpaper refreshed daily.", "Hình nền Ultra HD chính thức mỗi ngày của Microsoft Bing.") },
         { "UI_CardWallhavenDesc", ("Anime, cyberpunk, and artistic wallpapers in 4K/8K.", "Kho hình nền nghệ thuật, anime và cyberpunk chất lượng đỉnh cao.") },
         { "UI_CardNasaDesc", ("Deep space imagery from James Webb & Hubble telescopes.", "Ảnh thiên văn kỳ vĩ từ kính viễn vọng không gian James Webb & Hubble.") },
@@ -99,11 +99,11 @@ public static class LocalizationManager
 
         // Provider Configuration Panels
         { "UI_ConfigPexelsTitle", ("Pexels API Configuration", "Cấu hình Pexels API") },
-        { "UI_KeyValid", ("Key Valid", "Key hợp lệ") },
+        { "UI_KeyValid", ("Key set", "Đã có key") },
         { "UI_QuickTopicHint", ("Suggested Topics:", "Gợi ý chủ đề:") },
         { "UI_PexelsApiKey", ("Pexels API Key:", "Pexels API Key:") },
         { "UI_PexelsQuery", ("Search Keywords:", "Từ khóa chủ đề:") },
-        { "UI_PexelsKeyHelp", ("Pre-configured API key included. You may customize anytime.", "Đã cài sẵn API Key mặc định. Bạn có thể thay đổi bất kỳ lúc nào.") },
+        { "UI_PexelsKeyHelp", ("Required. Get a free key at pexels.com/api. Keys are stored encrypted for your Windows account.", "Bắt buộc. Lấy key miễn phí tại pexels.com/api. Key được lưu mã hóa theo tài khoản Windows của bạn.") },
 
         { "UI_ConfigWallhavenTitle", ("Wallhaven 4K/8K Configuration", "Cấu hình Wallhaven 4K/8K") },
         { "UI_WallhavenQuery", ("Search Keywords:", "Từ khóa tìm kiếm:") },
@@ -111,6 +111,10 @@ public static class LocalizationManager
 
         { "UI_ConfigRedditTitle", ("Reddit Wallpapers Configuration", "Cấu hình Reddit Wallpapers") },
         { "UI_RedditSub", ("Subreddits (wallpapers, EarthPorn...):", "Tên Subreddit (wallpapers, EarthPorn...):") },
+        { "UI_RedditClientId", ("Reddit Client ID (Recommended):", "Reddit Client ID (Nên có):") },
+        { "UI_RedditClientIdHelp", ("Reddit often blocks anonymous requests. Create an \"installed app\" at reddit.com/prefs/apps and paste its client ID.", "Reddit thường chặn truy cập ẩn danh. Tạo một \"installed app\" tại reddit.com/prefs/apps rồi dán client ID vào đây.") },
+        { "UI_ShowSecret", ("Show", "Hiện") },
+        { "UI_HideSecret", ("Hide", "Ẩn") },
 
         { "UI_ConfigLocalTitle", ("Local Folder Configuration", "Cấu hình thư mục máy") },
         { "UI_LocalFolderPath", ("Folder Path:", "Đường dẫn thư mục:") },

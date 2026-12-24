@@ -1,6 +1,7 @@
 <UserControl x:Class="ZWall.Views.SourcesTabView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:ZWall.Views">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="268"/>
@@ -169,7 +170,8 @@
                     <DockPanel LastChildFill="False" Margin="0,0,0,12">
                         <TextBlock DockPanel.Dock="Left" Text="{Binding ConfigPexelsTitleText}"
                                    Style="{StaticResource SectionHeaderTextStyle}" VerticalAlignment="Center"/>
-                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeSuccessStyle}" VerticalAlignment="Center">
+                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeSuccessStyle}" VerticalAlignment="Center"
+                                Visibility="{Binding HasPexelsApiKey, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="{Binding KeyValidText}" FontSize="10.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource BrushSuccessFg}"/>
                         </Border>
@@ -193,7 +195,7 @@
                     </WrapPanel>
                     <TextBlock Text="{Binding PexelsApiKeyLabelText}" FontSize="12.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,6"/>
-                    <TextBox Text="{Binding PexelsApiKey, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,4"/>
+                    <views:SecretBox Value="{Binding PexelsApiKey}" Margin="0,0,0,4"/>
                     <TextBlock Text="{Binding PexelsKeyHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
                                TextWrapping="Wrap"/>
                 </StackPanel>
@@ -217,10 +219,13 @@
                         <Button Content="fantasy" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="fantasy"/>
                         <Button Content="space" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="space"/>
                         <Button Content="cars" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="cars"/>
+                        <Button Content="WLOP" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="WLOP"/>
+                        <Button Content="Guweiz" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="Guweiz"/>
+                        <Button Content="ghostblade" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="ghostblade"/>
                     </WrapPanel>
                     <TextBlock Text="{Binding WallhavenApiKeyLabelText}" FontSize="12.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,6"/>
-                    <TextBox Text="{Binding WallhavenApiKey, UpdateSourceTrigger=PropertyChanged}"/>
+                    <views:SecretBox Value="{Binding WallhavenApiKey}"/>
                 </StackPanel>
 
                 <!-- Reddit config -->
@@ -241,6 +246,11 @@
                         <Button Content="AnimeWallpaper" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="AnimeWallpaper"/>
                         <Button Content="Cyberpunk" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="Cyberpunk"/>
                     </WrapPanel>
+                    <TextBlock Text="{Binding RedditClientIdLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,10,0,6"/>
+                    <views:SecretBox Value="{Binding RedditClientId}" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding RedditClientIdHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap"/>
                 </StackPanel>
 
                 <!-- Local folder config -->
@@ -272,7 +282,7 @@
                     <TextBox Text="{Binding UnsplashQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
                     <TextBlock Text="{Binding UnsplashApiKeyLabelText}" FontSize="12.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,6"/>
-                    <TextBox Text="{Binding UnsplashApiKey, UpdateSourceTrigger=PropertyChanged}"/>
+                    <views:SecretBox Value="{Binding UnsplashApiKey}"/>
                 </StackPanel>
 
                 <!-- Bing: no configuration required -->
