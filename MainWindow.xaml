@@ -1,984 +1,271 @@
 ﻿<Window x:Class="ZWall.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:models="clr-namespace:ZWall.Models"
-        xmlns:common="clr-namespace:ZWall.Common"
-        Title="{Binding AppTitleText}" Height="840" Width="920" MinHeight="750" MinWidth="860"
+        xmlns:views="clr-namespace:ZWall.Views"
+        Title="{Binding AppTitleText}" Height="780" Width="940" MinHeight="660" MinWidth="820"
         Icon="assets/app_icon.png"
         WindowStartupLocation="CenterScreen" ResizeMode="CanResizeWithGrip"
-        Background="{DynamicResource ZeroUI.BgPrimary}" Foreground="{DynamicResource ZeroUI.TextPrimary}"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        Background="{DynamicResource BrushBgDark}" Foreground="{DynamicResource BrushTextPrimary}"
         Closing="Window_Closing">
-
-    <Window.Resources>
-        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
-        <common:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis"/>
-        <common:ImagePathToBitmapConverter x:Key="ImagePathToBitmap"/>
-
-        <!-- Primary Action Button with Gradient (ZeroUI High Contrast) -->
-        <Style x:Key="AccentButton" TargetType="Button">
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="13.5"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="18,10"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="btnBorder" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#818CF8" Offset="0"/>
-                                    <GradientStop Color="#6366F1" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="btnBorder" Property="Opacity" Value="0.9"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="btnBorder" Property="Opacity" Value="0.75"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="btnBorder" Property="Opacity" Value="0.4"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="PrimaryButton" BasedOn="{StaticResource AccentButton}" TargetType="Button"/>
-
-        <!-- Secondary Button -->
-        <Style x:Key="SecondaryButton" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource BrushBgCardElevated}"/>
-            <Setter Property="Foreground" Value="{StaticResource BrushTextPrimary}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BrushBorderDefault}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="14,8"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" 
-                                BorderBrush="{TemplateBinding BorderBrush}" 
-                                BorderThickness="{TemplateBinding BorderThickness}" 
-                                CornerRadius="8" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{StaticResource BrushBgHover}"/>
-                                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource BrushPrimaryAccent}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#32385C"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Danger Button -->
-        <Style x:Key="DangerButton" TargetType="Button">
-            <Setter Property="Background" Value="#2A1620"/>
-            <Setter Property="Foreground" Value="{StaticResource BrushDangerAccent}"/>
-            <Setter Property="BorderBrush" Value="#4D1F2E"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="12.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="14,8"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" 
-                                BorderBrush="{TemplateBinding BorderBrush}" 
-                                BorderThickness="{TemplateBinding BorderThickness}" 
-                                CornerRadius="8" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#F38BA8"/>
-                                <Setter Property="Foreground" Value="#0F111A"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Interactive Chip Button Style -->
-        <Style x:Key="ChipButton" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource BrushBgInput}"/>
-            <Setter Property="Foreground" Value="{StaticResource BrushTextSecondary}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BrushBorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Padding" Value="12,5"/>
-            <Setter Property="Margin" Value="0,0,8,8"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="chipBorder" Background="{TemplateBinding Background}" 
-                                BorderBrush="{TemplateBinding BorderBrush}" 
-                                BorderThickness="{TemplateBinding BorderThickness}" 
-                                CornerRadius="14" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="chipBorder" Property="Background" Value="{StaticResource BrushBgHover}"/>
-                                <Setter TargetName="chipBorder" Property="BorderBrush" Value="{StaticResource BrushPrimaryAccent}"/>
-                                <Setter Property="Foreground" Value="{StaticResource BrushTextPrimary}"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="chipBorder" Property="Background" Value="{StaticResource BrushPrimaryAccent}"/>
-                                <Setter Property="Foreground" Value="#0F111A"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Navigation Segment Tab Style -->
-        <Style x:Key="NavTabStyle" TargetType="RadioButton">
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource BrushTextSecondary}"/>
-            <Setter Property="FontSize" Value="13.5"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Padding" Value="18,10"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="tabBorder" Background="Transparent" CornerRadius="8" Padding="{TemplateBinding Padding}" Margin="0,0,8,0">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="tabBorder" Property="Background" Value="{StaticResource BrushBgHover}"/>
-                                <Setter Property="Foreground" Value="{StaticResource BrushTextPrimary}"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="tabBorder" Property="Background" Value="{StaticResource BrushBgCardElevated}"/>
-                                <Setter Property="Foreground" Value="{StaticResource BrushPrimaryAccent}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Source Card RadioButton Style -->
-        <Style x:Key="SourceCardStyle" TargetType="RadioButton">
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="cardBorder" Background="{StaticResource BrushBgCard}" 
-                                BorderBrush="{StaticResource BrushBorderDefault}" 
-                                BorderThickness="1.5" CornerRadius="10" Padding="14,12">
-                            <ContentPresenter/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="cardBorder" Property="Background" Value="{StaticResource BrushBgHover}"/>
-                                <Setter TargetName="cardBorder" Property="BorderBrush" Value="{StaticResource BrushSecondaryAccent}"/>
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="cardBorder" Property="Background" Value="{StaticResource BrushBgCardElevated}"/>
-                                <Setter TargetName="cardBorder" Property="BorderBrush" Value="{StaticResource BrushPrimaryAccent}"/>
-                                <Setter TargetName="cardBorder" Property="BorderThickness" Value="2"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Window.Resources>
-
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/> <!-- Top App Header -->
-            <RowDefinition Height="Auto"/> <!-- Status Toast Notification Banner -->
-            <RowDefinition Height="Auto"/> <!-- Live Wallpaper Preview Hero Bar -->
-            <RowDefinition Height="Auto"/> <!-- Navigation Segment Tabs -->
-            <RowDefinition Height="*"/>    <!-- Scrollable Tab Content Area -->
-            <RowDefinition Height="Auto"/> <!-- Sticky Bottom Action Bar -->
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 1. Top App Header Bar -->
-        <Border Grid.Row="0" Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="20,14">
+        <!-- Row 0: Compact header -->
+        <Border Grid.Row="0" Background="{DynamicResource BrushBgCard}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="16,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-
-                <!-- Brand Title & Active Provider Pip -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="assets/app_icon.png" Width="26" Height="26" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="ZWall" FontSize="18" FontWeight="Bold" Foreground="{StaticResource BrushTextPrimary}"/>
-                            <Border Background="#2A2F4A" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="v2.0" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource BrushPrimaryAccent}"/>
-                            </Border>
-                        </StackPanel>
-                        <TextBlock Text="{Binding AppSubtitleText}" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" Margin="0,2,0,0"/>
-                    </StackPanel>
+                    <Image Source="assets/app_icon.png" Width="22" Height="22" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="ZWall" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Border Style="{StaticResource BadgeNeutralStyle}" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <TextBlock Text="v2.0" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimaryAccent}"/>
+                    </Border>
+                    <TextBlock Text="{Binding AppSubtitleText}" Style="{StaticResource MutedCaptionTextStyle}" VerticalAlignment="Center"/>
                 </StackPanel>
-
-                <!-- Language Selector -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding LanguageLabelText}" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" FontSize="12.5"/>
-                    <ComboBox Width="145" SelectedValue="{Binding Language, Mode=TwoWay}" SelectedValuePath="Tag">
+                    <Button Style="{StaticResource GhostIconButton}" Command="{Binding ToggleThemeCommand}" ToolTip="{Binding ThemeToggleTooltipText}" AutomationProperties.Name="{Binding ThemeToggleTooltipText}" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Margin="0,0,6,0" VerticalAlignment="Center">
+                                <Path.Style>
+                                    <Style TargetType="Path" BasedOn="{StaticResource IconPathSmallStyle}">
+                                        <Setter Property="Data" Value="{DynamicResource IconMoon}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDarkTheme}" Value="True">
+                                                <Setter Property="Data" Value="{DynamicResource IconSun}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
+                            </Path>
+                            <TextBlock Text="{Binding ThemeToggleText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="{Binding LanguageLabelText}" FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox Width="140" SelectedValue="{Binding Language, Mode=TwoWay}" SelectedValuePath="Tag" VerticalAlignment="Center">
                         <ComboBoxItem Content="Tiếng Việt" Tag="vi"/>
                         <ComboBoxItem Content="English" Tag="en"/>
-                        <ComboBoxItem Content="Song ngữ (Bilingual)" Tag="bilingual"/>
+                        <ComboBoxItem Content="Song ngữ" Tag="bilingual"/>
                     </ComboBox>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- 2. Status Toast Notification Banner (AgentOption wpf-ui in-window notification) -->
-        <Border Grid.Row="1" Visibility="{Binding IsStatusVisible, Converter={StaticResource BoolToVis}}" 
-                Background="#1C2E24" BorderBrush="{StaticResource BrushSuccessAccent}" BorderThickness="0,0,0,1" Padding="16,10">
+        <!-- Row 1: Severity-aware InfoBar -->
+        <Border Grid.Row="1" Visibility="{Binding IsStatusVisible, Converter={StaticResource BoolToVis}}" BorderThickness="0,0,0,1" Padding="16,8">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource BrushInfoBg}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource BrushInfoBorder}"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding StatusSeverity}" Value="Success">
+                            <Setter Property="Background" Value="{DynamicResource BrushSuccessBg}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource BrushSuccessBorder}"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding StatusSeverity}" Value="Warning">
+                            <Setter Property="Background" Value="{DynamicResource BrushWarningBg}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource BrushWarningBorder}"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding StatusSeverity}" Value="Error">
+                            <Setter Property="Background" Value="{DynamicResource BrushDangerBg}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource BrushDangerBorder}"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="✨" FontSize="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource BrushSuccessAccent}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="TextElement.Foreground" Value="{DynamicResource BrushInfoFg}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusSeverity}" Value="Success">
+                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource BrushSuccessFg}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusSeverity}" Value="Warning">
+                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource BrushWarningFg}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusSeverity}" Value="Error">
+                                    <Setter Property="TextElement.Foreground" Value="{DynamicResource BrushDangerFg}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Path VerticalAlignment="Center" Margin="0,0,8,0">
+                        <Path.Style>
+                            <Style TargetType="Path" BasedOn="{StaticResource IconPathSmallStyle}">
+                                <Setter Property="Data" Value="{DynamicResource IconInfo}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusSeverity}" Value="Success">
+                                        <Setter Property="Data" Value="{DynamicResource IconCheck}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusSeverity}" Value="Warning">
+                                        <Setter Property="Data" Value="{DynamicResource IconWarning}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusSeverity}" Value="Error">
+                                        <Setter Property="Data" Value="{DynamicResource IconError}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                    <TextBlock Text="{Binding StatusMessage}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </StackPanel>
-                <Button Content="✕" Command="{Binding DismissStatusCommand}" Grid.Column="1" 
-                        Background="Transparent" Foreground="{StaticResource BrushTextSecondary}" BorderThickness="0" 
-                        FontSize="12" Cursor="Hand" Padding="6,2"/>
+                <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Visibility="{Binding HasRetryAction, Converter={StaticResource BoolToVis}}" Content="{Binding RetryBtnText}" Command="{Binding RetryLastActionCommand}" Padding="10,4" FontSize="12" Margin="10,0,6,0" VerticalAlignment="Center"/>
+                <Button Grid.Column="2" Style="{StaticResource GhostIconButton}" Command="{Binding DismissStatusCommand}" ToolTip="Close" AutomationProperties.Name="Close" Padding="6,4" VerticalAlignment="Center">
+                    <Path Style="{StaticResource IconPathSmallStyle}" Data="{DynamicResource IconClose}"/>
+                </Button>
             </Grid>
         </Border>
 
-        <!-- 3. Live Wallpaper Preview Hero Bar -->
-        <Border Grid.Row="2" Background="{StaticResource BrushBgCardElevated}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="0,0,0,1" Padding="20,12">
+        <!-- Row 2: Compact live wallpaper hero strip -->
+        <Border Grid.Row="2" Background="{DynamicResource BrushBgCardElevated}" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="0,0,0,1" Padding="16,10">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="140"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-
-                <!-- Thumbnail Preview -->
-                <Border Grid.Column="0" Height="80" Width="130" CornerRadius="8" Background="#11131F" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" ClipToBounds="True">
+                <Border Width="128" Height="72" CornerRadius="6" Background="{DynamicResource BrushBgMedia}" BorderBrush="{DynamicResource BrushBorderDefault}" BorderThickness="1" ClipToBounds="True">
                     <Grid>
-                        <Image Source="{Binding CurrentWallpaperPath, Converter={StaticResource ImagePathToBitmap}}" Stretch="UniformToFill"/>
-                        <TextBlock Text="{Binding PreviewPlaceholderText}" FontSize="11" Foreground="{StaticResource BrushTextMuted}" 
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{Binding HasCurrentWallpaper, Converter={StaticResource InverseBoolToVis}}"/>
+                        <Image Source="{Binding CurrentWallpaperPath, Converter={StaticResource ImagePathToBitmap}, ConverterParameter=360}" Stretch="UniformToFill"/>
+                        <TextBlock Text="{Binding PreviewPlaceholderText}" Style="{StaticResource MutedCaptionTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasCurrentWallpaper, Converter={StaticResource InverseBoolToVis}}"/>
+                        <ProgressBar Height="3" VerticalAlignment="Bottom" IsIndeterminate="True" Visibility="{Binding IsChangingWallpaper, Converter={StaticResource BoolToVis}}" Foreground="{DynamicResource BrushPrimaryAccent}" Background="Transparent" BorderThickness="0"/>
                     </Grid>
                 </Border>
-
-                <!-- Wallpaper Metadata Info -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
-                    <TextBlock Text="{Binding CurrentWallpaperTitle}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushTextPrimary}" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
-                    
+                <StackPanel Grid.Column="1" Margin="14,0,14,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding CurrentWallpaperTitle}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
-                        <TextBlock Text="{Binding CurrentWallpaperAuthorDisplay}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,8,0"
-                                   Visibility="{Binding HasWallpaperAuthor, Converter={StaticResource BoolToVis}}"/>
-                        <Border Background="#1F2335" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding SourceType}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource BrushSecondaryAccent}"/>
+                        <TextBlock Text="{Binding CurrentWallpaperAuthorDisplay}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimaryAccent}" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding HasWallpaperAuthor, Converter={StaticResource BoolToVis}}"/>
+                        <Border Style="{StaticResource BadgeInfoStyle}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SourceType}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BrushInfoFg}"/>
                         </Border>
                     </StackPanel>
-
-                    <TextBlock Text="{Binding CurrentWallpaperDetails}" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding CurrentWallpaperDetails}" Style="{StaticResource MutedCaptionTextStyle}" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
-
-                <!-- Live Preview Quick Action Pills -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="{Binding FavoriteBtnText}" Command="{Binding AddToFavoritesCommand}" Style="{StaticResource AccentButton}" Padding="14,7" Margin="0,0,8,0"/>
-                    <Button Content="{Binding SavePictureBtnText}" Command="{Binding SaveCurrentPictureAsCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"/>
-                    <Button Content="{Binding ViewFileBtnText}" Command="{Binding OpenCurrentInExplorerCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"/>
-                    <Button Content="{Binding BlacklistBtnText}" Command="{Binding BlacklistCurrentWallpaperCommand}" Style="{StaticResource DangerButton}"/>
+                    <Button Style="{StaticResource GhostIconButton}" Command="{Binding PreviousWallpaperCommand}" IsEnabled="{Binding CanGoBack}" ToolTip="{Binding PreviousBtnText}" AutomationProperties.Name="{Binding PreviousBtnText}">
+                        <Path Style="{StaticResource IconPathStyle}" Data="{DynamicResource IconPrev}"/>
+                    </Button>
+                    <Button Style="{StaticResource GhostIconButton}" Command="{Binding TogglePauseCommand}" ToolTip="{Binding PauseResumeBtnText}" AutomationProperties.Name="{Binding PauseResumeBtnText}">
+                        <Path>
+                            <Path.Style>
+                                <Style TargetType="Path" BasedOn="{StaticResource IconPathStyle}">
+                                    <Setter Property="Data" Value="{DynamicResource IconPause}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                            <Setter Property="Data" Value="{DynamicResource IconPlay}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
+                    </Button>
+                    <Border Width="1" Height="20" Background="{DynamicResource BrushBorderSubtle}" Margin="6,0"/>
+                    <Button Style="{StaticResource SecondaryButton}" Command="{Binding AddToFavoritesCommand}" Padding="10,6" Margin="0,0,6,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource IconPathSmallStyle}" Data="{DynamicResource IconHeart}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBlock Text="{Binding FavoriteBtnText}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource GhostIconButton}" Command="{Binding SaveCurrentPictureAsCommand}" ToolTip="{Binding SavePictureBtnText}" AutomationProperties.Name="{Binding SavePictureBtnText}" Margin="0,0,2,0">
+                        <Path Style="{StaticResource IconPathStyle}" Data="{DynamicResource IconSave}"/>
+                    </Button>
+                    <Button Style="{StaticResource GhostIconButton}" Command="{Binding OpenCurrentInExplorerCommand}" ToolTip="{Binding ViewFileBtnText}" AutomationProperties.Name="{Binding ViewFileBtnText}" Margin="0,0,6,0">
+                        <Path Style="{StaticResource IconPathStyle}" Data="{DynamicResource IconFolder}"/>
+                    </Button>
+                    <Button Style="{StaticResource DangerButton}" Command="{Binding BlacklistCurrentWallpaperCommand}" ToolTip="{Binding BlacklistBtnText}" AutomationProperties.Name="{Binding BlacklistBtnText}" Padding="8,6">
+                        <Path Style="{StaticResource IconPathStyle}" Data="{DynamicResource IconBlock}"/>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- 4. Navigation Segment Tabs -->
-        <Border Grid.Row="3" Background="{StaticResource BrushBgDark}" Padding="20,12,20,6">
+        <!-- Row 3: Flat segmented navigation -->
+        <Border Grid.Row="3" Background="{DynamicResource BrushBgDark}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,0,0,1" Padding="16,8,16,6">
             <StackPanel Orientation="Horizontal">
-                <RadioButton Content="{Binding NavSourcesText}" Style="{StaticResource NavTabStyle}" IsChecked="{Binding IsTabSources, Mode=OneWay}" Command="{Binding SelectTabCommand}" CommandParameter="0"/>
-                <RadioButton Content="{Binding NavDisplaysText}" Style="{StaticResource NavTabStyle}" IsChecked="{Binding IsTabDisplays, Mode=OneWay}" Command="{Binding SelectTabCommand}" CommandParameter="1"/>
-                <RadioButton Content="{Binding NavSettingsText}" Style="{StaticResource NavTabStyle}" IsChecked="{Binding IsTabSettings, Mode=OneWay}" Command="{Binding SelectTabCommand}" CommandParameter="2"/>
-                <RadioButton Content="🎬 Live Wallpaper" Style="{StaticResource NavTabStyle}" IsChecked="{Binding IsTabLiveVideo, Mode=OneWay}" Command="{Binding SelectTabCommand}" CommandParameter="3"/>
+                <RadioButton Style="{StaticResource NavTabStyle}" GroupName="MainNavTabs" Margin="0,0,6,0" IsChecked="{Binding IsTabSources, Mode=OneWay}" Command="{Binding SelectTabCommand}" CommandParameter="0" AutomationProperties.Name="{Binding NavSourcesText}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource IconPathSmallStyle}" Data="{DynamicResource IconSources}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding NavSourcesText}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource NavTabStyle}" GroupName="MainNavTabs" Margin="0,0,6,0" IsChecked="{Binding IsTabDisplays, Mode=OneWay}" Command="{Binding SelectTabCommand}" CommandParameter="1" AutomationProperties.Name="{Binding NavDisplaysText}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource IconPathSmallStyle}" Data="{DynamicResource IconDisplays}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding NavDisplaysText}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource NavTabStyle}" GroupName="MainNavTabs" Margin="0,0,6,0" IsChecked="{Binding IsTabSettings, Mode=OneWay}" Command="{Binding SelectTabCommand}" CommandParameter="2" AutomationProperties.Name="{Binding NavSettingsText}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource IconPathSmallStyle}" Data="{DynamicResource IconSettings}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding NavSettingsText}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
+                <RadioButton Style="{StaticResource NavTabStyle}" GroupName="MainNavTabs" Margin="0,0,6,0" IsChecked="{Binding IsTabLiveVideo, Mode=OneWay}" Command="{Binding SelectTabCommand}" CommandParameter="3" AutomationProperties.Name="{Binding NavLiveVideoText}">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource IconPathSmallStyle}" Data="{DynamicResource IconLiveVideo}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBlock Text="{Binding NavLiveVideoText}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </RadioButton>
             </StackPanel>
         </Border>
 
-        <!-- 5. Scrollable Tab Content Area -->
-        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20,10">
+        <!-- Row 4: Content host -->
+        <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,12">
             <Grid>
-                <!-- ==================== TAB 0: WALLPAPER SOURCES (Master-Detail) ==================== -->
-                <Grid Visibility="{Binding IsTabSources, Converter={StaticResource BoolToVis}}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="290"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Left: Master List of Sources -->
-                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                        <TextBlock Text="{Binding SelectSourceTitleText}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource BrushTextMuted}" Margin="0,0,0,12"/>
-
-                        <!-- Pexels Card (Default & Recommended) -->
-                        <RadioButton Style="{StaticResource SourceCardStyle}" IsChecked="{Binding IsSourcePexels, Mode=TwoWay}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding CardTitlePexelsText}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushPrimaryAccent}"/>
-                                    <Border Background="#1C382A" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding BadgeUltraHdText}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource BrushSuccessAccent}"/>
-                                    </Border>
-                                </Grid>
-                                <TextBlock Text="{Binding CardPexelsDescText}" FontSize="11.5" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <!-- Bing Daily Card -->
-                        <RadioButton Style="{StaticResource SourceCardStyle}" IsChecked="{Binding IsSourceBing, Mode=TwoWay}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding CardTitleBingText}" FontWeight="Bold" FontSize="14"/>
-                                    <Border Background="#252A42" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding BadgeDailyText}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource BrushPrimaryAccent}"/>
-                                    </Border>
-                                </Grid>
-                                <TextBlock Text="{Binding CardBingDescText}" FontSize="11.5" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <!-- Wallhaven Card -->
-                        <RadioButton Style="{StaticResource SourceCardStyle}" IsChecked="{Binding IsSourceWallhaven, Mode=TwoWay}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding CardTitleWallhavenText}" FontWeight="Bold" FontSize="14"/>
-                                    <Border Background="#252A42" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding BadgeArtText}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource BrushSecondaryAccent}"/>
-                                    </Border>
-                                </Grid>
-                                <TextBlock Text="{Binding CardWallhavenDescText}" FontSize="11.5" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <!-- NASA APOD Card -->
-                        <RadioButton Style="{StaticResource SourceCardStyle}" IsChecked="{Binding IsSourceNasa, Mode=TwoWay}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding CardTitleNasaText}" FontWeight="Bold" FontSize="14"/>
-                                    <Border Background="#252A42" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding BadgeSpaceText}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource BrushWarningAccent}"/>
-                                    </Border>
-                                </Grid>
-                                <TextBlock Text="{Binding CardNasaDescText}" FontSize="11.5" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <!-- Unsplash Card -->
-                        <RadioButton Style="{StaticResource SourceCardStyle}" IsChecked="{Binding IsSourceUnsplash, Mode=TwoWay}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding CardTitleUnsplashText}" FontWeight="Bold" FontSize="14"/>
-                                    <Border Background="#252A42" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding BadgeArtText}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource BrushPrimaryAccent}"/>
-                                    </Border>
-                                </Grid>
-                                <TextBlock Text="{Binding CardUnsplashDescText}" FontSize="11.5" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <!-- Reddit Card -->
-                        <RadioButton Style="{StaticResource SourceCardStyle}" IsChecked="{Binding IsSourceReddit, Mode=TwoWay}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding CardTitleRedditText}" FontWeight="Bold" FontSize="14"/>
-                                    <Border Background="#252A42" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding BadgeCommunityText}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource BrushTextSecondary}"/>
-                                    </Border>
-                                </Grid>
-                                <TextBlock Text="{Binding CardRedditDescText}" FontSize="11.5" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <!-- Local Folder Card -->
-                        <RadioButton Style="{StaticResource SourceCardStyle}" IsChecked="{Binding IsSourceLocal, Mode=TwoWay}">
-                            <StackPanel>
-                                <Grid Margin="0,0,0,4">
-                                    <TextBlock Text="{Binding CardTitleLocalText}" FontWeight="Bold" FontSize="14"/>
-                                    <Border Background="#252A42" CornerRadius="4" Padding="6,2" HorizontalAlignment="Right">
-                                        <TextBlock Text="{Binding BadgeOfflineText}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource BrushTextMuted}"/>
-                                    </Border>
-                                </Grid>
-                                <TextBlock Text="{Binding CardLocalDescText}" FontSize="11.5" Foreground="{StaticResource BrushTextSecondary}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </RadioButton>
-                    </StackPanel>
-
-                    <!-- Right: Dedicated Configuration Panel & Test Sample Action -->
-                    <StackPanel Grid.Column="1">
-                        <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
-                            <StackPanel>
-                                <!-- PEXELS CONFIG PANEL -->
-                                <StackPanel Visibility="{Binding IsPexelsPanelVisible, Converter={StaticResource BoolToVis}}">
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                        <TextBlock Text="{Binding ConfigPexelsTitleText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushPrimaryAccent}"/>
-                                        <Border Background="#1C382A" CornerRadius="4" Padding="6,2" Margin="8,0,0,0">
-                                            <TextBlock Text="{Binding KeyValidText}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource BrushSuccessAccent}"/>
-                                        </Border>
-                                    </StackPanel>
-
-                                    <!-- Topic Selection Mode Bar -->
-                                    <Border Background="{StaticResource BrushBgInput}" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding TopicModeLabelText}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <RadioButton Content="{Binding TopicModeRandomText}" IsChecked="{Binding IsTopicModeRandom, Mode=TwoWay}" FontSize="12" FontWeight="SemiBold" Margin="0,0,16,0" Cursor="Hand"/>
-                                                <RadioButton Content="{Binding TopicModeSequentialText}" IsChecked="{Binding IsTopicModeSequential, Mode=TwoWay}" FontSize="12" FontWeight="SemiBold" Cursor="Hand"/>
-                                            </StackPanel>
-                                            <Button Grid.Column="2" Content="{Binding ClearTopicsBtnText}" Command="{Binding ClearCurrentTopicsCommand}" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11"/>
-                                        </Grid>
-                                    </Border>
-
-                                    <Grid Margin="0,0,0,6">
-                                        <TextBlock Text="{Binding PexelsQueryLabelText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding TopicHelpText}" FontSize="11" Foreground="{StaticResource BrushTextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <TextBox Text="{Binding PexelsQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
-
-                                    <!-- Quick Chips for Pexels -->
-                                    <TextBlock Text="{Binding QuickTopicHintText}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource BrushTextMuted}" Margin="0,0,0,6"/>
-                                    <WrapPanel Margin="0,0,0,12">
-                                        <Button Content="nature" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="nature"/>
-                                        <Button Content="cyberpunk" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="cyberpunk"/>
-                                        <Button Content="minimal" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="minimal"/>
-                                        <Button Content="architecture" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="architecture"/>
-                                        <Button Content="space" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="space"/>
-                                        <Button Content="abstract" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="abstract"/>
-                                        <Button Content="city" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="city"/>
-                                        <Button Content="ocean" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="ocean"/>
-                                    </WrapPanel>
-
-                                    <TextBlock Text="{Binding PexelsApiKeyLabelText}" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                    <TextBox Text="{Binding PexelsApiKey, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6"/>
-                                    <TextBlock Text="{Binding PexelsKeyHelpText}" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" TextWrapping="Wrap"/>
-                                </StackPanel>
-
-                                <!-- WALLHAVEN CONFIG PANEL -->
-                                <StackPanel Visibility="{Binding IsWallhavenPanelVisible, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding ConfigWallhavenTitleText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,12"/>
-
-                                    <!-- Topic Selection Mode Bar -->
-                                    <Border Background="{StaticResource BrushBgInput}" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding TopicModeLabelText}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <RadioButton Content="{Binding TopicModeRandomText}" IsChecked="{Binding IsTopicModeRandom, Mode=TwoWay}" FontSize="12" FontWeight="SemiBold" Margin="0,0,16,0" Cursor="Hand"/>
-                                                <RadioButton Content="{Binding TopicModeSequentialText}" IsChecked="{Binding IsTopicModeSequential, Mode=TwoWay}" FontSize="12" FontWeight="SemiBold" Cursor="Hand"/>
-                                            </StackPanel>
-                                            <Button Grid.Column="2" Content="{Binding ClearTopicsBtnText}" Command="{Binding ClearCurrentTopicsCommand}" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11"/>
-                                        </Grid>
-                                    </Border>
-
-                                    <Grid Margin="0,0,0,6">
-                                        <TextBlock Text="{Binding WallhavenQueryLabelText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding TopicHelpText}" FontSize="11" Foreground="{StaticResource BrushTextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <TextBox Text="{Binding WallhavenQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
-
-                                    <!-- Quick Chips for Wallhaven -->
-                                    <TextBlock Text="{Binding QuickTopicHintText}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource BrushTextMuted}" Margin="0,0,0,6"/>
-                                    <WrapPanel Margin="0,0,0,12">
-                                        <Button Content="nature" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="nature"/>
-                                        <Button Content="anime" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="anime"/>
-                                        <Button Content="cyberpunk" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="cyberpunk"/>
-                                        <Button Content="landscape" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="landscape"/>
-                                        <Button Content="fantasy" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="fantasy"/>
-                                        <Button Content="space" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="space"/>
-                                        <Button Content="cars" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="cars"/>
-                                    </WrapPanel>
-
-                                    <TextBlock Text="{Binding WallhavenApiKeyLabelText}" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                    <TextBox Text="{Binding WallhavenApiKey, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-
-                                <!-- REDDIT CONFIG PANEL -->
-                                <StackPanel Visibility="{Binding IsRedditPanelVisible, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding ConfigRedditTitleText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,12"/>
-
-                                    <!-- Topic Selection Mode Bar -->
-                                    <Border Background="{StaticResource BrushBgInput}" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding TopicModeLabelText}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <RadioButton Content="{Binding TopicModeRandomText}" IsChecked="{Binding IsTopicModeRandom, Mode=TwoWay}" FontSize="12" FontWeight="SemiBold" Margin="0,0,16,0" Cursor="Hand"/>
-                                                <RadioButton Content="{Binding TopicModeSequentialText}" IsChecked="{Binding IsTopicModeSequential, Mode=TwoWay}" FontSize="12" FontWeight="SemiBold" Cursor="Hand"/>
-                                            </StackPanel>
-                                            <Button Grid.Column="2" Content="{Binding ClearTopicsBtnText}" Command="{Binding ClearCurrentTopicsCommand}" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11"/>
-                                        </Grid>
-                                    </Border>
-
-                                    <Grid Margin="0,0,0,6">
-                                        <TextBlock Text="{Binding RedditSubLabelText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding TopicHelpText}" FontSize="11" Foreground="{StaticResource BrushTextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <TextBox Text="{Binding RedditSubreddit, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
-
-                                    <!-- Quick Chips for Reddit -->
-                                    <TextBlock Text="{Binding QuickTopicHintText}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource BrushTextMuted}" Margin="0,0,0,6"/>
-                                    <WrapPanel Margin="0,0,0,12">
-                                        <Button Content="r/wallpapers" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="wallpapers"/>
-                                        <Button Content="r/EarthPorn" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="EarthPorn"/>
-                                        <Button Content="r/spaceporn" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="spaceporn"/>
-                                        <Button Content="r/AnimeWallpaper" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="AnimeWallpaper"/>
-                                        <Button Content="r/Cyberpunk" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="Cyberpunk"/>
-                                    </WrapPanel>
-                                </StackPanel>
-
-                                <!-- LOCAL FOLDER CONFIG PANEL -->
-                                <StackPanel Visibility="{Binding IsLocalPanelVisible, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding ConfigLocalTitleText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,12"/>
-                                    <TextBlock Text="{Binding LocalFolderPathLabelText}" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox Text="{Binding LocalFolderPath, UpdateSourceTrigger=PropertyChanged}"/>
-                                        <Button Content="{Binding BrowseBtnText}" Command="{Binding BrowseFolderCommand}" Style="{StaticResource SecondaryButton}" Grid.Column="1" Margin="10,0,0,0"/>
-                                    </Grid>
-                                </StackPanel>
-
-                                <!-- UNSPLASH CONFIG PANEL -->
-                                <StackPanel Visibility="{Binding IsUnsplashPanelVisible, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding ConfigUnsplashTitleText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,12"/>
-
-                                    <!-- Topic Selection Mode Bar -->
-                                    <Border Background="{StaticResource BrushBgInput}" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="1">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding TopicModeLabelText}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource BrushTextSecondary}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <RadioButton Content="{Binding TopicModeRandomText}" IsChecked="{Binding IsTopicModeRandom, Mode=TwoWay}" FontSize="12" FontWeight="SemiBold" Margin="0,0,16,0" Cursor="Hand"/>
-                                                <RadioButton Content="{Binding TopicModeSequentialText}" IsChecked="{Binding IsTopicModeSequential, Mode=TwoWay}" FontSize="12" FontWeight="SemiBold" Cursor="Hand"/>
-                                            </StackPanel>
-                                            <Button Grid.Column="2" Content="{Binding ClearTopicsBtnText}" Command="{Binding ClearCurrentTopicsCommand}" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11"/>
-                                        </Grid>
-                                    </Border>
-
-                                    <Grid Margin="0,0,0,6">
-                                        <TextBlock Text="{Binding UnsplashQueryLabelText}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding TopicHelpText}" FontSize="11" Foreground="{StaticResource BrushTextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <TextBox Text="{Binding UnsplashQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
-                                    <TextBlock Text="{Binding UnsplashApiKeyLabelText}" FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                    <TextBox Text="{Binding UnsplashApiKey, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-
-                                <!-- BING DAILY & NASA APOD (No config required info) -->
-                                <StackPanel Visibility="{Binding IsSourceBing, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding BingNoConfigHintText}" FontSize="13" Foreground="{StaticResource BrushSuccessAccent}"/>
-                                </StackPanel>
-                                <StackPanel Visibility="{Binding IsSourceNasa, Converter={StaticResource BoolToVis}}">
-                                    <TextBlock Text="{Binding NasaNoConfigHintText}" FontSize="13" Foreground="{StaticResource BrushSuccessAccent}"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Quick Test Sample Action Box -->
-                        <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="16,14">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="⚡ Quick Sample Preview" FontSize="13" FontWeight="Bold" Foreground="{StaticResource BrushSecondaryAccent}"/>
-                                    <TextBlock Text="Fetch 1 sample image to preview in header without setting Windows desktop" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0"/>
-                                </StackPanel>
-                                <Button Grid.Column="1" Content="{Binding TestSampleBtnText}" Command="{Binding TestSampleCommand}" Style="{StaticResource SecondaryButton}" Padding="16,8" FontWeight="SemiBold"/>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-                </Grid>
-
-                <!-- ==================== TAB 1: DISPLAYS & LAYOUT 2.0 ==================== -->
-                <StackPanel Visibility="{Binding IsTabDisplays, Converter={StaticResource BoolToVis}}">
-                    <!-- Display Mode & Scale Card -->
-                    <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="{Binding ModeSectionText}" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,12"/>
-                            
-                            <Grid Margin="0,0,0,14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <RadioButton Grid.Column="0" Content="{Binding ModeSyncedText}" IsChecked="{Binding IsModeSynced, Mode=TwoWay}" FontSize="13" Cursor="Hand"/>
-                                <RadioButton Grid.Column="1" Content="{Binding ModePerMonitorText}" IsChecked="{Binding IsModePerMonitor, Mode=TwoWay}" FontSize="13" Cursor="Hand"/>
-                                <RadioButton Grid.Column="2" Content="{Binding ModeSpanText}" IsChecked="{Binding IsModeSpan, Mode=TwoWay}" FontSize="13" Cursor="Hand"/>
-                            </Grid>
-
-                            <!-- Informational Banner based on Active Mode -->
-                            <Border Visibility="{Binding IsModePerMonitor, Converter={StaticResource BoolToVis}}" Background="#132738" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,14">
-                                <TextBlock Text="{Binding PerMonitorActiveBannerText}" TextWrapping="Wrap" Foreground="#7DD3FC" FontSize="12" LineHeight="17"/>
-                            </Border>
-                            <Border Visibility="{Binding IsModeSynced, Converter={StaticResource BoolToVis}}" Background="#1E1E2E" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,14">
-                                <TextBlock Text="{Binding SyncedActiveBannerText}" TextWrapping="Wrap" Foreground="{StaticResource BrushTextSecondary}" FontSize="12" LineHeight="17"/>
-                            </Border>
-
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="150"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding ScaleLabelText}" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13"/>
-                                <ComboBox Grid.Column="1" SelectedValue="{Binding Scale, Mode=TwoWay}" SelectedValuePath="Tag">
-                                    <ComboBoxItem Content="{Binding ScaleFillText}" Tag="{x:Static models:WallpaperScale.Fill}"/>
-                                    <ComboBoxItem Content="{Binding ScaleFitText}" Tag="{x:Static models:WallpaperScale.Fit}"/>
-                                    <ComboBoxItem Content="{Binding ScaleStretchText}" Tag="{x:Static models:WallpaperScale.Stretch}"/>
-                                    <ComboBoxItem Content="{Binding ScaleCenterText}" Tag="{x:Static models:WallpaperScale.Center}"/>
-                                    <ComboBoxItem Content="{Binding ScaleTileText}" Tag="{x:Static models:WallpaperScale.Tile}"/>
-                                    <ComboBoxItem Content="{Binding ScaleSpanText}" Tag="{x:Static models:WallpaperScale.Span}"/>
-                                </ComboBox>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Connected Monitors Topology & Per-Monitor Setup -->
-                    <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="18">
-                        <StackPanel>
-                            <TextBlock Text="{Binding DetectedMonitorsTitleText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,14"/>
-                            
-                            <ItemsControl ItemsSource="{Binding Monitors}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Background="{StaticResource BrushBgCardElevated}" CornerRadius="10" Padding="16" Margin="0,0,0,12" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1">
-                                            <Grid>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto"/> <!-- Card Header -->
-                                                    <RowDefinition Height="Auto"/> <!-- Card Body -->
-                                                </Grid.RowDefinitions>
-
-                                                <!-- Header Bar: Monitor Title, Resolution, Primary Badge -->
-                                                <Grid Grid.Row="0" Margin="0,0,0,12">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <Border Background="{StaticResource BrushBgDark}" CornerRadius="6" Padding="8,4" Margin="0,0,10,0">
-                                                            <TextBlock Text="{Binding DisplayTitle}" FontWeight="Bold" Foreground="{StaticResource BrushPrimaryAccent}" FontSize="13"/>
-                                                        </Border>
-                                                        <TextBlock Text="{Binding ResolutionText}" Foreground="{StaticResource BrushTextSecondary}" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                                        
-                                                        <Border Background="#1C382A" CornerRadius="4" Padding="6,2" VerticalAlignment="Center" Margin="0,0,6,0"
-                                                                Visibility="{Binding IsPrimary, Converter={StaticResource BoolToVis}}">
-                                                            <TextBlock Text="{Binding PrimaryBadgeText}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource BrushSuccessAccent}"/>
-                                                        </Border>
-                                                    </StackPanel>
-
-                                                    <Border Grid.Column="1" Background="#1C382A" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding DataContext.ConnectedStatusText, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource BrushSuccessAccent}"/>
-                                                    </Border>
-                                                </Grid>
-
-                                                <!-- Body: Live Thumbnail on Left + Per-Monitor Source Config on Right -->
-                                                <Grid Grid.Row="1">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="180"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <!-- Left: Live Thumbnail with Fallback Placeholder -->
-                                                    <StackPanel Grid.Column="0">
-                                                        <Border Height="105" Width="170" HorizontalAlignment="Left" CornerRadius="8" Background="#11131F" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" ClipToBounds="True">
-                                                            <Grid>
-                                                                <Image Source="{Binding CurrentWallpaperPath, Converter={StaticResource ImagePathToBitmap}}" Stretch="UniformToFill"/>
-                                                                <TextBlock Text="{Binding DataContext.PreviewPlaceholderText, RelativeSource={RelativeSource AncestorType=Window}}" 
-                                                                           FontSize="11" Foreground="{StaticResource BrushTextMuted}" 
-                                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                                           Visibility="{Binding HasWallpaper, Converter={StaticResource InverseBoolToVis}}"/>
-                                                            </Grid>
-                                                        </Border>
-                                                        <TextBlock Text="{Binding WallpaperFileName}" FontSize="11" Foreground="{StaticResource BrushTextMuted}" TextTrimming="CharacterEllipsis" Margin="2,4,10,0" ToolTip="{Binding CurrentWallpaperPath}"/>
-                                                    </StackPanel>
-
-                                                    <!-- Right: Per-Monitor Source Selector & Specific Controls -->
-                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
-                                                        <!-- Source Selector for this Monitor -->
-                                                        <Grid Margin="0,0,0,8">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="130"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding SourceLabelText}" VerticalAlignment="Center" FontSize="12.5" FontWeight="SemiBold"/>
-                                                            <ComboBox Grid.Column="1" SelectedValue="{Binding SelectedSourceType, Mode=TwoWay}" SelectedValuePath="Tag">
-                                                                <ComboBoxItem Content="{Binding SourceUseGlobalText}" Tag="UseGlobal"/>
-                                                                <ComboBoxItem Content="📷 Pexels API" Tag="Pexels"/>
-                                                                <ComboBoxItem Content="🎨 Wallhaven 4K/8K" Tag="Wallhaven"/>
-                                                                <ComboBoxItem Content="🌅 Bing Daily 4K" Tag="BingDaily"/>
-                                                                <ComboBoxItem Content="🤖 Reddit Wallpapers" Tag="Reddit"/>
-                                                                <ComboBoxItem Content="📁 Thư mục Local" Tag="Local"/>
-                                                                <ComboBoxItem Content="🚀 NASA APOD Space" Tag="Nasa"/>
-                                                                <ComboBoxItem Content="🌄 Unsplash Photos" Tag="Unsplash"/>
-                                                            </ComboBox>
-                                                        </Grid>
-
-                                                        <!-- Local folder picker for this monitor -->
-                                                        <Grid Margin="0,0,0,8" Visibility="{Binding IsLocalSource, Converter={StaticResource BoolToVis}}">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="130"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                                <ColumnDefinition Width="Auto"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding FolderLabelText}" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource BrushTextSecondary}"/>
-                                                            <TextBox Grid.Column="1" Text="{Binding CustomFolderPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                            <Button Grid.Column="2" Content="{Binding BrowseBtnText}" Command="{Binding BrowseFolderCommand}" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Padding="10,4"/>
-                                                        </Grid>
-
-                                                        <!-- Query input for this monitor (Pexels, Wallhaven, Reddit, Unsplash) -->
-                                                        <Grid Margin="0,0,0,8" Visibility="{Binding IsQuerySource, Converter={StaticResource BoolToVis}}">
-                                                            <Grid.ColumnDefinitions>
-                                                                <ColumnDefinition Width="130"/>
-                                                                <ColumnDefinition Width="*"/>
-                                                            </Grid.ColumnDefinitions>
-                                                            <TextBlock Text="{Binding KeywordsLabelText}" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource BrushTextSecondary}"/>
-                                                            <TextBox Grid.Column="1" Text="{Binding CustomQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                                        </Grid>
-
-                                                        <!-- Action: Rotate Wallpaper immediately for this Monitor -->
-                                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                            <Button Content="{Binding ChangeThisBtnText}" Command="{Binding ChangeWallpaperCommand}" Style="{StaticResource AccentButton}" Padding="14,6" FontSize="12"/>
-                                                        </StackPanel>
-                                                    </StackPanel>
-                                                </Grid>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <!-- ==================== TAB 2: SCHEDULE & SETTINGS ==================== -->
-                <StackPanel Visibility="{Binding IsTabSettings, Converter={StaticResource BoolToVis}}">
-                    <!-- Schedule Interval Card -->
-                    <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="{Binding IntervalSectionTitleText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,12"/>
-                            
-                            <Grid Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="180"/>
-                                    <ColumnDefinition Width="90"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding IntervalLabelText}" VerticalAlignment="Center" FontSize="13"/>
-                                <TextBox Text="{Binding IntervalMinutes, UpdateSourceTrigger=PropertyChanged}" Grid.Column="1" HorizontalContentAlignment="Center" FontSize="14" FontWeight="Bold"/>
-                                <TextBlock Text="{Binding MinutesUnitText}" Grid.Column="2" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{StaticResource BrushTextSecondary}"/>
-                            </Grid>
-
-                            <!-- Live Interval Frequency Slider -->
-                            <Grid Margin="0,0,0,14">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="180"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding FrequencySliderLabelText}" VerticalAlignment="Center" FontSize="12.5" Foreground="{StaticResource BrushTextSecondary}"/>
-                                <Slider Grid.Column="1" Minimum="1" Maximum="1440" Value="{Binding IntervalMinutes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" SmallChange="5" LargeChange="15" TickFrequency="60" IsSnapToTickEnabled="False" VerticalAlignment="Center"/>
-                            </Grid>
-
-                            <!-- Quick Preset Pills for Interval -->
-                            <TextBlock Text="{Binding QuickIntervalTitleText}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource BrushTextMuted}" Margin="0,0,0,6"/>
-                            <WrapPanel Margin="0,0,0,12">
-                                <Button Content="{Binding Preset15MinText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="15"/>
-                                <Button Content="{Binding Preset30MinText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="30"/>
-                                <Button Content="{Binding Preset1HourText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="60"/>
-                                <Button Content="{Binding Preset2HourText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="120"/>
-                                <Button Content="{Binding Preset4HourText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="240"/>
-                                <Button Content="{Binding Preset24HourText}" Style="{StaticResource ChipButton}" Command="{Binding SelectIntervalPresetCommand}" CommandParameter="1440"/>
-                            </WrapPanel>
-
-                            <CheckBox Content="{Binding AutoStartText}" IsChecked="{Binding AutoStart, Mode=TwoWay}" FontSize="13"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Metadata Display Options Card -->
-                    <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="{Binding MetadataSectionTitleText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,12"/>
-                            <CheckBox Content="{Binding ShowWallpaperInfoOnDesktopText}" IsChecked="{Binding ShowWallpaperInfoOnDesktop, Mode=TwoWay}" FontSize="13" Margin="0,0,0,6"/>
-                            <TextBlock Text="{Binding SpotlightHelpText}" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" Margin="24,0,0,14" TextWrapping="Wrap"/>
-
-                            <CheckBox Content="{Binding ShowWallpaperInfoInAppText}" IsChecked="{Binding ShowWallpaperInfoInApp, Mode=TwoWay}" FontSize="13" Margin="0,0,0,6"/>
-                            <TextBlock Text="{Binding AppMetaHelpText}" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" Margin="24,0,0,0" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Cache & Storage Management Card -->
-                    <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="{Binding CacheSectionText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,12"/>
-
-                            <!-- Rolling Cache Count Selector -->
-                            <Grid Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="140"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding MaxCachedImagesText}" FontSize="13" FontWeight="SemiBold"/>
-                                    <TextBlock Text="{Binding CacheHelpText}" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0"/>
-                                </StackPanel>
-                                <ComboBox Grid.Column="1" ItemsSource="{Binding CacheLimitOptions}" SelectedItem="{Binding MaxCachedImages, Mode=TwoWay}" VerticalAlignment="Center" HorizontalContentAlignment="Center"/>
-                            </Grid>
-
-                            <!-- Clear Cache on Exit Checkbox -->
-                            <CheckBox Content="{Binding ClearCacheOnExitText}" IsChecked="{Binding ClearCacheOnExit, Mode=TwoWay}" FontSize="13" Margin="0,0,0,14"/>
-
-                            <!-- Cache Stats and Quick Maintenance Actions -->
-                            <Border Background="{StaticResource BrushBgInput}" CornerRadius="8" Padding="14,10">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding CurrentCacheUsageText}" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}"/>
-                                        <TextBlock Text="{Binding CacheUsageText}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource BrushSuccessAccent}" Margin="0,2,0,0"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Content="{Binding ClearCacheNowBtnText}" Command="{Binding ClearCacheNowCommand}" Style="{StaticResource SecondaryButton}" Margin="0,0,8,0" Padding="12,6"/>
-                                        <Button Content="{Binding OpenFavoritesFolderBtnText}" Command="{Binding OpenFavoritesFolderCommand}" Style="{StaticResource SecondaryButton}" Padding="12,6"/>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Blacklist Management Card -->
-                    <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="18">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding BlacklistSectionTitleText}" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushDangerAccent}"/>
-                                <TextBlock Text="{Binding BlacklistCountText}" FontSize="12.5" Foreground="{StaticResource BrushTextSecondary}" Margin="0,3,0,0"/>
-                                <TextBlock Text="{Binding BlacklistHelpText}" FontSize="11.5" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0"/>
-                            </StackPanel>
-                            <Button Content="{Binding ClearBlacklistBtnText}" Command="{Binding ClearBlacklistCommand}" Style="{StaticResource DangerButton}" Grid.Column="1" Width="180"/>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-
-                <!-- ==================== TAB 3: LIVE VIDEO WALLPAPER ==================== -->
-                <StackPanel Visibility="{Binding IsTabLiveVideo, Converter={StaticResource BoolToVis}}" MaxWidth="850" HorizontalAlignment="Left">
-                    <!-- Intro Card -->
-                    <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="🎬 HÌNH NỀN VIDEO ĐỘNG (LIVE VIDEO WALLPAPER)" FontWeight="Bold" FontSize="14" Foreground="{StaticResource BrushPrimaryAccent}" Margin="0,0,0,6"/>
-                            <TextBlock Text="Phát video lặp vô tận mượt mà trực tiếp phía sau các biểu tượng Desktop (sử dụng Windows WorkerW DWM Native Engine)." FontSize="12.5" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,14" TextWrapping="Wrap"/>
-
-                            <!-- Video Picker -->
-                            <TextBlock Text="Tệp Video Nguồn (.mp4, .wmv, .mkv, .avi):" FontWeight="SemiBold" FontSize="12.5" Foreground="{StaticResource BrushTextPrimary}" Margin="0,0,0,6"/>
-                            <Grid Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="10"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox Text="{Binding LiveVideoPath, UpdateSourceTrigger=PropertyChanged}" FontSize="12.5" Padding="10,8"
-                                         Background="{StaticResource BrushBgInput}" Foreground="{StaticResource BrushTextPrimary}"
-                                         BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1"/>
-                                <Button Grid.Column="2" Content="📁 Duyệt Video..." Command="{Binding BrowseLiveVideoCommand}" Style="{StaticResource SecondaryButton}" Height="34"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Performance & Playback Options Card -->
-                    <Border Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderDefault}" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,0,0,16">
-                        <StackPanel>
-                            <TextBlock Text="⚡ TỐI ƯU HIỆU NĂNG &amp; TIẾT KIỆM PIN" FontWeight="Bold" FontSize="13" Foreground="{StaticResource BrushSuccessAccent}" Margin="0,0,0,12"/>
-
-                            <CheckBox Content="Tự động tạm dừng video khi ứng dụng toàn màn hình đang chạy (chơi game, xem phim fullscreen)" 
-                                      IsChecked="{Binding LivePauseOnFullscreen, Mode=TwoWay}" Margin="0,0,0,10" FontSize="12.5"/>
-                            <CheckBox Content="Tự động tạm dừng video khi máy tính đang dùng pin (nguồn AC offline)" 
-                                      IsChecked="{Binding LivePauseOnBattery, Mode=TwoWay}" Margin="0,0,0,14" FontSize="12.5"/>
-
-                            <TextBlock Text="Âm lượng video:" FontSize="12.5" Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,6"/>
-                            <Grid Width="320" HorizontalAlignment="Left">
-                                <Slider Minimum="0" Maximum="1" Value="{Binding LiveVolume, Mode=TwoWay}" SmallChange="0.05" LargeChange="0.1"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Control Action -->
-                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                        <Button Content="{Binding LiveWallpaperActionBtnText}" Command="{Binding ToggleLiveWallpaperCommand}" Style="{StaticResource AccentButton}" Height="40" Padding="24,8"/>
-                    </StackPanel>
-                </StackPanel>
+                <views:SourcesTabView Visibility="{Binding IsTabSources, Converter={StaticResource BoolToVis}}"/>
+                <views:DisplaysTabView Visibility="{Binding IsTabDisplays, Converter={StaticResource BoolToVis}}"/>
+                <views:SettingsTabView Visibility="{Binding IsTabSettings, Converter={StaticResource BoolToVis}}"/>
+                <views:LiveWallpaperTabView Visibility="{Binding IsTabLiveVideo, Converter={StaticResource BoolToVis}}"/>
             </Grid>
         </ScrollViewer>
 
-        <!-- 6. Sticky Bottom Action Bar -->
-        <Border Grid.Row="5" Background="{StaticResource BrushBgCard}" BorderBrush="{StaticResource BrushBorderSubtle}" BorderThickness="0,1,0,0" Padding="20,14">
+        <!-- Row 5: Sticky compact footer -->
+        <Border Grid.Row="5" Background="{DynamicResource BrushBgCard}" BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,1,0,0" Padding="16,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-
-                <!-- Status readout on bottom-left with Live Countdown -->
                 <StackPanel VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding TrayActiveHintText}" FontSize="12" Foreground="{StaticResource BrushSuccessAccent}"/>
-                        <TextBlock Text=" • " FontSize="12" Foreground="{StaticResource BrushTextMuted}"/>
-                        <TextBlock Text="{Binding NextSwitchCountdownText}" FontSize="12" FontWeight="Bold" Foreground="{StaticResource BrushSecondaryAccent}"/>
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource BrushSuccessFg}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource BrushWarningFg}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding TrayActiveHintText}" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text=" • " FontSize="12" Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding NextSwitchCountdownText}" Typography.NumeralAlignment="Tabular" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushPrimaryAccent}" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <TextBlock Text="{Binding TrayActionHintText}" FontSize="11" Foreground="{StaticResource BrushTextMuted}" Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding TrayActionHintText}" Style="{StaticResource MutedCaptionTextStyle}" FontSize="11" Margin="0,2,0,0"/>
                 </StackPanel>
-
-                <!-- Main Action Buttons on bottom-right -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="{Binding ChangeNowButtonText}" Command="{Binding ChangeNowCommand}" Style="{StaticResource SecondaryButton}" MinWidth="145" Margin="0,0,10,0"/>
-                    <Button Content="{Binding SaveBtnText}" Command="{Binding SaveCommand}" Style="{StaticResource AccentButton}" MinWidth="145"/>
+                    <Button Style="{StaticResource SecondaryButton}" Content="{Binding ChangeNowButtonText}" Command="{Binding ChangeNowCommand}" MinWidth="130" Margin="0,0,8,0"/>
+                    <Button Style="{StaticResource PrimaryButton}" Content="{Binding SaveBtnText}" Command="{Binding SaveCommand}" MinWidth="135"/>
                 </StackPanel>
             </Grid>
         </Border>
