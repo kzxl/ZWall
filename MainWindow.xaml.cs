@@ -13,6 +13,14 @@ public partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(viewModel);
         InitializeComponent();
         DataContext = viewModel;
+        Closed += Window_Closed;
+    }
+
+    private void Window_Closed(object? sender, EventArgs e)
+    {
+        // MainViewModel.Dispose() is idempotent, so a second call from App shutdown is safe.
+        if (DataContext is IDisposable disposable)
+            disposable.Dispose();
     }
 
     private void Window_Closing(object sender, CancelEventArgs e)
