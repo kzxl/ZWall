@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Timers;
 using ZWall.Models;
 using ZWall.Providers;
 
@@ -8,9 +9,14 @@ namespace ZWall.Services;
 
 public class Scheduler : IDisposable
 {
+    private const int BootDelayMilliseconds = 8000;
+    private static readonly TimeSpan PerMonitorFetchTimeout = TimeSpan.FromSeconds(30);
+
     private System.Timers.Timer? _timer;
     private AppSettings _settings;
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _lifecycleCts;
+    private readonly SemaphoreSlim _wallpaperLock = new(1, 1);
     private bool _disposed;
     private bool _isFirstRun = true;
 
@@ -41,7 +47,7 @@ public class Scheduler : IDisposable
     public async Task<string?> FetchSampleImageAsync(ProviderConfig config, CancellationToken cancellationToken = default)
     {
         var provider = ResolveProvider(config);
-        return await provider.GetNextImagePathAsync(cancellationToken);
+        return await provider.GetNextImagePathAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public void UpdateSettings(AppSettings newSettings)
@@ -50,11 +56,10 @@ public class Scheduler : IDisposable
 
         if (_timer != null)
         {
-            _timer.Interval = Math.Max(1, _settings.IntervalMinutes) * 60 * 1000.0;
-            NextChangeTime = DateTime.Now.AddMinutes(Math.Max(1, _settings.IntervalMinutes));
+            _timer.Interval = Interval.TotalMilliseconds;
+            ResetNextChangeTime();
         }
 
-        // Apply scale position immediately
         WallpaperManager.SetPosition(_settings.Scale);
     }
 
@@ -68,12 +73,14 @@ public class Scheduler : IDisposable
         else
         {
             _timer?.Start();
-            NextChangeTime = DateTime.Now.AddMinutes(Math.Max(1, _settings.IntervalMinutes));
+            ResetNextChangeTime();
         }
         OnPauseStateChanged?.Invoke(IsPaused);
     }
 
-    public static IImageProvider CreateProvider(ProviderConfig config) => ImageProviderFactory.Instance.CreateProvider(config);
+    private TimeSpan Interval => TimeSpan.FromMinutes(Math.Max(1, _settings.IntervalMinutes));
+    private void ResetNextChangeTime() => NextChangeTime = DateTime.Now + Interval;
+
     public IImageProvider ResolveProvider(ProviderConfig config) => _providerFactory.CreateProvider(config);
 
     public void Start(bool isBootDelayed = false)
@@ -81,168 +88,73 @@ public class Scheduler : IDisposable
         Stop();
         IsPaused = false;
 
-        // Apply scaling position
+        var lifecycleCts = new CancellationTokenSource();
+        _lifecycleCts = lifecycleCts;
+        var lifecycleToken = lifecycleCts.Token;
+
         WallpaperManager.SetPosition(_settings.Scale);
 
-        // Run initial wallpaper change asynchronously
-        Task.Run(async () =>
+        bool applyBootDelay = isBootDelayed && _isFirstRun;
+        if (applyBootDelay)
         {
-            if (isBootDelayed && _isFirstRun)
-            {
-                _isFirstRun = false;
-                try
-                {
-                    await Task.Delay(8000);
-                }
-                catch { }
-            }
+            _isFirstRun = false;
+        }
+        _ = Task.Run(() => RunInitialChangeAsync(applyBootDelay, lifecycleToken));
 
-            await ChangeWallpaperAsync();
-        });
-
-        var intervalMs = Math.Max(1, _settings.IntervalMinutes) * 60 * 1000.0;
-        NextChangeTime = DateTime.Now.AddMinutes(Math.Max(1, _settings.IntervalMinutes));
-        _timer = new System.Timers.Timer(intervalMs);
-        _timer.Elapsed += async (_, _) =>
-        {
-            if (!IsPaused)
-            {
-                await ChangeWallpaperAsync();
-            }
-        };
+        ResetNextChangeTime();
+        _timer = new System.Timers.Timer(Interval);
+        _timer.Elapsed += OnTimerElapsed;
         _timer.AutoReset = true;
         _timer.Start();
     }
 
     public void Stop()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = null;
+        var lifecycleCts = Interlocked.Exchange(ref _lifecycleCts, null);
+        CancelAndDispose(lifecycleCts);
+
+        var operationCts = Interlocked.Exchange(ref _cts, null);
+        CancelAndDispose(operationCts);
 
         if (_timer != null)
         {
+            _timer.Elapsed -= OnTimerElapsed;
             _timer.Stop();
             _timer.Dispose();
             _timer = null;
         }
     }
 
-    private readonly SemaphoreSlim _wallpaperLock = new(1, 1);
-
-    public async Task<bool> ChangeWallpaperAsync()
+    public async Task<bool> ChangeWallpaperAsync(CancellationToken cancellationToken = default)
     {
-        if (!await _wallpaperLock.WaitAsync(0))
+        if (!await TryEnterLockAsync(cancellationToken).ConfigureAwait(false))
         {
             return false;
         }
 
         try
         {
-            _cts?.Cancel();
-            _cts?.Dispose();
-            _cts = new CancellationTokenSource();
-            var token = _cts.Token;
+            var operationCts = new CancellationTokenSource();
+            CancelAndDispose(Interlocked.Exchange(ref _cts, operationCts));
 
-            // Set scaling position
+            using var linkedCts = CreateLinkedSource(cancellationToken, operationCts.Token);
+            var token = linkedCts.Token;
+
             WallpaperManager.SetPosition(_settings.Scale);
 
-            bool anySuccess = false;
-
-            if (_settings.Mode == WallpaperMode.PerMonitor)
-            {
-                var currentMonitors = WallpaperManager.GetMonitors();
-                var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-                foreach (var monitor in currentMonitors)
-                {
-                    if (token.IsCancellationRequested) break;
-
-                    var monConfig = _settings.Monitors.FirstOrDefault(m => 
-                        (!string.IsNullOrEmpty(m.MonitorId) && m.MonitorId == monitor.MonitorId) ||
-                        (!string.IsNullOrEmpty(m.DeviceName) && m.DeviceName == monitor.DeviceName));
-
-                    var sourceConfig = (monConfig?.Source != null && !string.Equals(monConfig.Source.Type, "UseGlobal", StringComparison.OrdinalIgnoreCase))
-                        ? monConfig.Source
-                        : _settings.GlobalSource;
-
-                    var provider = ResolveProvider(sourceConfig);
-                    var monId = monitor.MonitorId;
-
-                    string? imgPath = null;
-                    // Anti-duplicate attempt: try up to 3 times to get an image not yet used for another monitor
-                    for (int retry = 0; retry < 3; retry++)
-                    {
-                        var candidate = await provider.GetNextImagePathAsync(token);
-                        if (!string.IsNullOrEmpty(candidate))
-                        {
-                            imgPath = candidate;
-                            if (!usedPaths.Contains(candidate))
-                            {
-                                break;
-                            }
-                        }
-                    }
-
-                    if (!string.IsNullOrEmpty(imgPath) && !token.IsCancellationRequested)
-                    {
-                        usedPaths.Add(imgPath);
-                        var meta = WallpaperMetadataManager.Instance.GetMetadata(imgPath);
-                        string applied = imgPath;
-
-                        if (_settings.ShowWallpaperInfoOnDesktop && meta != null)
-                        {
-                            applied = WallpaperWatermarkService.CreateWatermarkedWallpaper(imgPath, meta);
-                        }
-
-                        bool ok = WallpaperManager.SetWallpaper(monId, applied);
-                        if (ok)
-                        {
-                            CurrentWallpapers[monId] = imgPath;
-                            History.Push(imgPath);
-                            anySuccess = true;
-                        }
-                    }
-                }
-            }
-            else
-            {
-                var provider = ResolveProvider(_settings.GlobalSource);
-                var imagePath = await provider.GetNextImagePathAsync(token);
-
-                if (!string.IsNullOrEmpty(imagePath) && !token.IsCancellationRequested)
-                {
-                    var meta = WallpaperMetadataManager.Instance.GetMetadata(imagePath);
-                    string applied = imagePath;
-
-                    if (_settings.ShowWallpaperInfoOnDesktop && meta != null)
-                    {
-                        applied = WallpaperWatermarkService.CreateWatermarkedWallpaper(imagePath, meta);
-                    }
-
-                    bool ok = WallpaperManager.SetWallpaper(null, applied);
-                    if (ok)
-                    {
-                        CurrentWallpapers["global"] = imagePath;
-                        History.Push(imagePath);
-                        anySuccess = true;
-                    }
-                }
-                else
-                {
-                    OnError?.Invoke("Không thể tải ảnh từ nguồn đã chọn. Vui lòng kiểm tra lại cấu hình hoặc kết nối mạng.");
-                }
-            }
+            bool anySuccess = _settings.Mode == WallpaperMode.PerMonitor
+                ? await ApplyPerMonitorAsync(token).ConfigureAwait(false)
+                : await ApplyGlobalAsync(token).ConfigureAwait(false);
 
             if (anySuccess)
             {
-                NextChangeTime = DateTime.Now.AddMinutes(Math.Max(1, _settings.IntervalMinutes));
+                ResetNextChangeTime();
                 OnWallpaperChanged?.Invoke();
             }
 
             return anySuccess;
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
             return false;
         }
@@ -254,11 +166,11 @@ public class Scheduler : IDisposable
         }
         finally
         {
-            _wallpaperLock.Release();
+            ReleaseLock();
         }
     }
 
-    public async Task PreviousWallpaperAsync()
+    public Task PreviousWallpaperAsync()
     {
         var prevImage = History.GetPrevious();
         if (!string.IsNullOrEmpty(prevImage) && File.Exists(prevImage))
@@ -267,11 +179,11 @@ public class Scheduler : IDisposable
             WallpaperManager.SetWallpaper(null, prevImage);
             CurrentWallpapers["global"] = prevImage;
             OnWallpaperChanged?.Invoke();
-            await Task.CompletedTask;
         }
+        return Task.CompletedTask;
     }
 
-    public async Task BlacklistCurrentAsync()
+    public async Task BlacklistCurrentAsync(CancellationToken cancellationToken = default)
     {
         var currentImg = GetCurrentActiveWallpaperPath();
         if (!string.IsNullOrEmpty(currentImg))
@@ -279,76 +191,62 @@ public class Scheduler : IDisposable
             BlacklistManager.Instance.Add(currentImg);
             History.Remove(currentImg);
         }
-        await ChangeWallpaperAsync();
+        await ChangeWallpaperAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<bool> ChangeWallpaperForMonitorAsync(string monitorId)
+    public async Task<bool> ChangeWallpaperForMonitorAsync(string monitorId, CancellationToken cancellationToken = default)
     {
-        var monitors = WallpaperManager.GetMonitors();
-        var monitor = monitors.FirstOrDefault(m => 
-            (!string.IsNullOrEmpty(m.MonitorId) && m.MonitorId == monitorId) ||
-            (!string.IsNullOrEmpty(m.DeviceName) && m.DeviceName == monitorId));
-
-        if (monitor == null) return false;
-
-        WallpaperManager.SetPosition(_settings.Scale);
-
-        var monConfig = _settings.Monitors.FirstOrDefault(m => 
-            (!string.IsNullOrEmpty(m.MonitorId) && m.MonitorId == monitor.MonitorId) ||
-            (!string.IsNullOrEmpty(m.DeviceName) && m.DeviceName == monitor.DeviceName));
-
-        var sourceConfig = (monConfig?.Source != null && !string.Equals(monConfig.Source.Type, "UseGlobal", StringComparison.OrdinalIgnoreCase))
-            ? monConfig.Source
-            : _settings.GlobalSource;
-
-        var provider = ResolveProvider(sourceConfig);
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-
-        var usedPaths = new HashSet<string>(CurrentWallpapers.Values.Where(p => !string.IsNullOrEmpty(p)), StringComparer.OrdinalIgnoreCase);
-
-        string? imgPath = null;
-        for (int retry = 0; retry < 3; retry++)
+        if (!await TryEnterLockAsync(cancellationToken).ConfigureAwait(false))
         {
-            var candidate = await provider.GetNextImagePathAsync(cts.Token);
-            if (!string.IsNullOrEmpty(candidate))
-            {
-                imgPath = candidate;
-                if (!usedPaths.Contains(candidate))
-                {
-                    break;
-                }
-            }
+            return false;
         }
 
-        if (!string.IsNullOrEmpty(imgPath))
+        try
         {
-            var meta = WallpaperMetadataManager.Instance.GetMetadata(imgPath);
-            string applied = imgPath;
+            var monitors = WallpaperManager.GetMonitors();
+            var monitor = monitors.FirstOrDefault(m =>
+                (!string.IsNullOrEmpty(m.MonitorId) && m.MonitorId == monitorId) ||
+                (!string.IsNullOrEmpty(m.DeviceName) && m.DeviceName == monitorId));
 
-            if (_settings.ShowWallpaperInfoOnDesktop && meta != null)
+            if (monitor == null) return false;
+
+            WallpaperManager.SetPosition(_settings.Scale);
+
+            using var linkedCts = CreateLinkedSource(cancellationToken, CancellationToken.None);
+            linkedCts.CancelAfter(PerMonitorFetchTimeout);
+            var token = linkedCts.Token;
+
+            var provider = ResolveProvider(ResolveSourceConfig(monitor));
+            var usedPaths = new HashSet<string>(CurrentWallpapers.Values.Where(p => !string.IsNullOrEmpty(p)), StringComparer.OrdinalIgnoreCase);
+
+            var imgPath = await FetchDistinctImageAsync(provider, usedPaths, token).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(imgPath) || token.IsCancellationRequested)
             {
-                applied = WallpaperWatermarkService.CreateWatermarkedWallpaper(imgPath, meta);
+                return false;
             }
 
-            bool ok = WallpaperManager.SetWallpaper(monitor.MonitorId, applied);
-            if (ok)
+            if (!ApplyWallpaper(monitor.MonitorId, imgPath))
             {
-                CurrentWallpapers[monitor.MonitorId] = imgPath;
-                History.Push(imgPath);
-                OnWallpaperChanged?.Invoke();
-                return true;
+                return false;
             }
+
+            CurrentWallpapers[monitor.MonitorId] = imgPath;
+            History.Push(imgPath);
+            OnWallpaperChanged?.Invoke();
+            return true;
         }
-
-        return false;
+        finally
+        {
+            ReleaseLock();
+        }
     }
 
-    public async Task ChangeWallpaperForMonitorAsync(uint monitorIndex)
+    public async Task ChangeWallpaperForMonitorAsync(uint monitorIndex, CancellationToken cancellationToken = default)
     {
         var monitors = WallpaperManager.GetMonitors();
         if (monitorIndex < monitors.Count)
         {
-            await ChangeWallpaperForMonitorAsync(monitors[(int)monitorIndex].MonitorId);
+            await ChangeWallpaperForMonitorAsync(monitors[(int)monitorIndex].MonitorId, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -359,7 +257,7 @@ public class Scheduler : IDisposable
             return globalPath;
         }
 
-        if (CurrentWallpapers.Count > 0)
+        if (!CurrentWallpapers.IsEmpty)
         {
             return CurrentWallpapers.Values.FirstOrDefault(p => !string.IsNullOrEmpty(p));
         }
@@ -374,11 +272,223 @@ public class Scheduler : IDisposable
 
     public void Dispose()
     {
-        if (!_disposed)
+        if (_disposed) return;
+        _disposed = true;
+
+        Stop();
+        _wallpaperLock.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    private async Task<bool> ApplyPerMonitorAsync(CancellationToken token)
+    {
+        bool anySuccess = false;
+        var usedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var monitor in WallpaperManager.GetMonitors())
         {
-            Stop();
-            _disposed = true;
-            GC.SuppressFinalize(this);
+            if (token.IsCancellationRequested) break;
+
+            var provider = ResolveProvider(ResolveSourceConfig(monitor));
+            var imgPath = await FetchDistinctImageAsync(provider, usedPaths, token).ConfigureAwait(false);
+
+            if (string.IsNullOrEmpty(imgPath) || token.IsCancellationRequested) continue;
+
+            usedPaths.Add(imgPath);
+            if (ApplyWallpaper(monitor.MonitorId, imgPath))
+            {
+                CurrentWallpapers[monitor.MonitorId] = imgPath;
+                History.Push(imgPath);
+                anySuccess = true;
+            }
         }
+
+        return anySuccess;
+    }
+
+    private async Task<bool> ApplyGlobalAsync(CancellationToken token)
+    {
+        var provider = ResolveProvider(_settings.GlobalSource);
+        var imagePath = await provider.GetNextImagePathAsync(token).ConfigureAwait(false);
+
+        if (string.IsNullOrEmpty(imagePath) || token.IsCancellationRequested)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                OnError?.Invoke("Không thể tải ảnh từ nguồn đã chọn. Vui lòng kiểm tra lại cấu hình hoặc kết nối mạng.");
+            }
+            return false;
+        }
+
+        if (!ApplyWallpaper(null, imagePath))
+        {
+            return false;
+        }
+
+        CurrentWallpapers["global"] = imagePath;
+        History.Push(imagePath);
+        return true;
+    }
+
+    private static async Task<string?> FetchDistinctImageAsync(IImageProvider provider, HashSet<string> usedPaths, CancellationToken token)
+    {
+        string? imgPath = null;
+        for (int retry = 0; retry < 3; retry++)
+        {
+            var candidate = await provider.GetNextImagePathAsync(token).ConfigureAwait(false);
+            if (string.IsNullOrEmpty(candidate)) continue;
+
+            imgPath = candidate;
+            if (!usedPaths.Contains(candidate)) break;
+        }
+        return imgPath;
+    }
+
+    private bool ApplyWallpaper(string? monitorId, string imagePath)
+    {
+        string applied = imagePath;
+        if (_settings.ShowWallpaperInfoOnDesktop)
+        {
+            var meta = WallpaperMetadataManager.Instance.GetMetadata(imagePath);
+            if (meta != null)
+            {
+                applied = WallpaperWatermarkService.CreateWatermarkedWallpaper(imagePath, meta);
+            }
+        }
+        return WallpaperManager.SetWallpaper(monitorId, applied);
+    }
+
+    private ProviderConfig ResolveSourceConfig(MonitorInfoItem monitor)
+    {
+        var monConfig = _settings.FindMonitorConfig(monitor.MonitorId, monitor.DeviceName);
+
+        return monConfig?.Source != null && !string.Equals(monConfig.Source.Type, "UseGlobal", StringComparison.OrdinalIgnoreCase)
+            ? monConfig.Source
+            : _settings.GlobalSource;
+    }
+
+    private async Task RunInitialChangeAsync(bool applyBootDelay, CancellationToken lifecycleToken)
+    {
+        try
+        {
+            if (applyBootDelay)
+            {
+                await Task.Delay(BootDelayMilliseconds, lifecycleToken).ConfigureAwait(false);
+            }
+
+            await ChangeWallpaperAsync(lifecycleToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.WriteLine("[Scheduler] Initial wallpaper change cancelled.");
+        }
+        catch (Exception ex)
+        {
+            ReportBackgroundError(ex);
+        }
+    }
+
+    private void OnTimerElapsed(object? sender, ElapsedEventArgs e)
+    {
+        if (IsPaused) return;
+
+        try
+        {
+            _ = FireAndForgetTimerTick();
+        }
+        catch (Exception ex)
+        {
+            ReportBackgroundError(ex);
+        }
+    }
+
+    private async Task FireAndForgetTimerTick()
+    {
+        try
+        {
+            await ChangeWallpaperAsync(GetLifecycleToken()).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.WriteLine("[Scheduler] Timer tick cancelled.");
+        }
+        catch (Exception ex)
+        {
+            ReportBackgroundError(ex);
+        }
+    }
+
+    private void ReportBackgroundError(Exception ex)
+    {
+        Debug.WriteLine($"[Scheduler] Background wallpaper change failed: {ex}");
+        try
+        {
+            OnError?.Invoke(ex.Message);
+        }
+        catch (Exception handlerEx)
+        {
+            Debug.WriteLine($"[Scheduler] OnError handler threw: {handlerEx.Message}");
+        }
+    }
+
+    private CancellationTokenSource CreateLinkedSource(CancellationToken external, CancellationToken operation)
+    {
+        return CancellationTokenSource.CreateLinkedTokenSource(external, GetLifecycleToken(), operation);
+    }
+
+    private CancellationToken GetLifecycleToken()
+    {
+        var lifecycleCts = _lifecycleCts;
+        if (lifecycleCts == null) return CancellationToken.None;
+
+        try
+        {
+            return lifecycleCts.Token;
+        }
+        catch (ObjectDisposedException)
+        {
+            return new CancellationToken(canceled: true);
+        }
+    }
+
+    private async Task<bool> TryEnterLockAsync(CancellationToken cancellationToken)
+    {
+        if (_disposed) return false;
+
+        try
+        {
+            return await _wallpaperLock.WaitAsync(0, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
+    private void ReleaseLock()
+    {
+        try
+        {
+            _wallpaperLock.Release();
+        }
+        catch (ObjectDisposedException)
+        {
+            Debug.WriteLine("[Scheduler] Wallpaper lock released after dispose.");
+        }
+    }
+
+    private static void CancelAndDispose(CancellationTokenSource? cts)
+    {
+        if (cts == null) return;
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            Debug.WriteLine("[Scheduler] CancellationTokenSource already disposed.");
+        }
+        cts.Dispose();
     }
 }

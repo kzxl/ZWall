@@ -22,6 +22,7 @@ public class TrayIconService : IDisposable
 
     private NotifyIcon? _trayIcon;
     private Icon? _loadedIcon;
+    private Font? _menuFont;
     private bool _disposed;
 
     private readonly Action<bool> _onPauseChangedHandler;
@@ -44,10 +45,11 @@ public class TrayIconService : IDisposable
 
     private void InitTrayIcon()
     {
+        _menuFont = SystemFonts.MenuFont;
         var contextMenu = new ContextMenuStrip
         {
             Renderer = new DarkMenuRenderer(),
-            Font = new Font("Segoe UI", 9.5f),
+            Font = _menuFont,
             ShowImageMargin = false
         };
 
@@ -83,141 +85,93 @@ public class TrayIconService : IDisposable
 
             _trayIcon.Text = tooltip;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Failed to update tooltip: {ex.Message}");
+        }
     }
 
     private void PopulateContextMenu(ContextMenuStrip menu)
     {
-        // 1. Recursive dispose old items to prevent WinForms GDI handle leaks
+        // Recursively dispose old items first to prevent WinForms GDI handle leaks
         ClearAndDisposeMenu(menu);
 
-        // 2. Next Background (Bold)
-        var menuNext = new ToolStripMenuItem($"⏭️ {LocalizationManager.Get("Menu_Next")}")
-        {
-            Font = new Font(menu.Font, FontStyle.Bold),
-            ForeColor = Color.FromArgb(205, 214, 244)
-        };
-        menuNext.Click += async (_, _) => await _scheduler.ChangeWallpaperAsync();
-        menu.Items.Add(menuNext);
+        var items = menu.Items;
+        bool canGoBack = _scheduler.History.CanGoBack;
 
-        // 3. Previous Background
-        var canGoBack = _scheduler.History.CanGoBack;
-        var menuPrev = new ToolStripMenuItem($"⏮️ {LocalizationManager.Get("Menu_Previous")}")
-        {
-            Enabled = canGoBack,
-            ForeColor = canGoBack ? Color.FromArgb(205, 214, 244) : Color.FromArgb(108, 112, 134)
-        };
-        menuPrev.Click += async (_, _) => await _scheduler.PreviousWallpaperAsync();
-        menu.Items.Add(menuPrev);
+        AddItem(items, LocalizationManager.Get("Menu_Next"), MenuPalette.TextPrimary, () => FireAndForget(() => _scheduler.ChangeWallpaperAsync()));
+        AddItem(items, LocalizationManager.Get("Menu_Previous"), canGoBack ? MenuPalette.TextPrimary : MenuPalette.TextSecondary,
+            () => FireAndForget(_scheduler.PreviousWallpaperAsync), enabled: canGoBack);
+        AddItem(items, LocalizationManager.Get(_scheduler.IsPaused ? "Menu_Resume" : "Menu_Pause"), MenuPalette.TextPrimary, _scheduler.TogglePause);
+        items.Add(new ToolStripSeparator());
 
-        // 4. Pause / Resume Toggle
-        bool isPaused = _scheduler.IsPaused;
-        var pauseText = isPaused ? $"▶️ {LocalizationManager.Get("Menu_Resume")}" : $"⏸️ {LocalizationManager.Get("Menu_Pause")}";
-        var menuPause = new ToolStripMenuItem(pauseText)
-        {
-            ForeColor = Color.FromArgb(205, 214, 244)
-        };
-        menuPause.Click += (_, _) => _scheduler.TogglePause();
-        menu.Items.Add(menuPause);
+        AddItem(items, LocalizationManager.Get("Menu_SaveAs"), MenuPalette.TextPrimary, SaveCurrentPictureAs);
+        AddItem(items, LocalizationManager.Get("Menu_ViewCurrent"), MenuPalette.TextPrimary, () => OpenInExplorer(_scheduler.GetCurrentActiveWallpaperPath()));
+        AddItem(items, LocalizationManager.Get("Menu_NeverShowAgain"), MenuPalette.Danger, () => FireAndForget(() => _scheduler.BlacklistCurrentAsync()));
+        AddItem(items, LocalizationManager.Get("Menu_OpenCache"), MenuPalette.TextPrimary, OpenCacheFolder);
+        items.Add(new ToolStripSeparator());
 
-        menu.Items.Add(new ToolStripSeparator());
+        AddMultiMonitorMenu(menu);
 
-        // 5. Save Picture As...
-        var menuSaveAs = new ToolStripMenuItem($"💾 {LocalizationManager.Get("Menu_SaveAs")}")
-        {
-            ForeColor = Color.FromArgb(205, 214, 244)
-        };
-        menuSaveAs.Click += (_, _) => SaveCurrentPictureAs();
-        menu.Items.Add(menuSaveAs);
+        AddItem(items, LocalizationManager.Get("Menu_ClearBackground"), MenuPalette.TextSecondary, _scheduler.ClearWallpaper);
+        AddItem(items, LocalizationManager.Get("Menu_Settings"), MenuPalette.TextPrimary, _showMainWindowAction);
+        items.Add(new ToolStripSeparator());
 
-        // 6. View Current Picture (Open in Explorer)
-        var menuViewCurrent = new ToolStripMenuItem($"🔍 {LocalizationManager.Get("Menu_ViewCurrent")}")
-        {
-            ForeColor = Color.FromArgb(205, 214, 244)
-        };
-        menuViewCurrent.Click += (_, _) => OpenCurrentPictureInExplorer();
-        menu.Items.Add(menuViewCurrent);
+        AddItem(items, LocalizationManager.Get("Menu_Exit"), MenuPalette.Danger, _exitAppAction);
+    }
 
-        // 7. Never Show Again (Blacklist)
-        var menuNeverShowAgain = new ToolStripMenuItem($"🚫 {LocalizationManager.Get("Menu_NeverShowAgain")}")
-        {
-            ForeColor = Color.FromArgb(243, 139, 168)
-        };
-        menuNeverShowAgain.Click += async (_, _) => await _scheduler.BlacklistCurrentAsync();
-        menu.Items.Add(menuNeverShowAgain);
-
-        // 8. Open Cache Folder
-        var menuOpenCache = new ToolStripMenuItem($"📂 {LocalizationManager.Get("Menu_OpenCache")}")
-        {
-            ForeColor = Color.FromArgb(205, 214, 244)
-        };
-        menuOpenCache.Click += (_, _) => OpenCacheFolder();
-        menu.Items.Add(menuOpenCache);
-
-        menu.Items.Add(new ToolStripSeparator());
-
-        // 9. Multi-Monitor Submenu
+    private void AddMultiMonitorMenu(ContextMenuStrip menu)
+    {
         var monitors = WallpaperManager.GetMonitors();
-        if (monitors.Count > 1)
+        if (monitors.Count <= 1) return;
+
+        var multiMenu = new ToolStripMenuItem(LocalizationManager.Get("Menu_MultiMonitor"))
         {
-            var menuMulti = new ToolStripMenuItem($"🖥️ {LocalizationManager.Get("Menu_MultiMonitor")}")
+            ForeColor = MenuPalette.Accent,
+            DropDown = new ToolStripDropDownMenu
             {
-                ForeColor = Color.FromArgb(137, 180, 250),
-                DropDown = new ToolStripDropDownMenu
-                {
-                    Renderer = new DarkMenuRenderer(),
-                    ShowImageMargin = false
-                }
-            };
-
-            foreach (var monitor in monitors)
-            {
-                var mItem = new ToolStripMenuItem($"{LocalizationManager.Get("Menu_MonitorNext")} {monitor.FriendlyName}")
-                {
-                    ForeColor = Color.FromArgb(205, 214, 244)
-                };
-                uint idx = monitor.Index;
-                mItem.Click += async (_, _) => await _scheduler.ChangeWallpaperForMonitorAsync(idx);
-                menuMulti.DropDownItems.Add(mItem);
+                Renderer = new DarkMenuRenderer(),
+                Font = _menuFont ?? menu.Font,
+                ShowImageMargin = false
             }
+        };
 
-            var mSyncAll = new ToolStripMenuItem($"🔄 {LocalizationManager.Get("Menu_SyncAll")}")
-            {
-                ForeColor = Color.FromArgb(166, 227, 161)
-            };
-            mSyncAll.Click += async (_, _) => await _scheduler.ChangeWallpaperAsync();
-            menuMulti.DropDownItems.Add(new ToolStripSeparator());
-            menuMulti.DropDownItems.Add(mSyncAll);
-
-            menu.Items.Add(menuMulti);
-            menu.Items.Add(new ToolStripSeparator());
+        foreach (var monitor in monitors)
+        {
+            AddItem(multiMenu.DropDownItems, $"{LocalizationManager.Get("Menu_MonitorNext")} {monitor.FriendlyName}", MenuPalette.TextPrimary,
+                () => FireAndForget(() => _scheduler.ChangeWallpaperForMonitorAsync(monitor.Index)));
         }
 
-        // 10. Clear Background
-        var menuClear = new ToolStripMenuItem($"🧹 {LocalizationManager.Get("Menu_ClearBackground")}")
-        {
-            ForeColor = Color.FromArgb(166, 173, 200)
-        };
-        menuClear.Click += (_, _) => _scheduler.ClearWallpaper();
-        menu.Items.Add(menuClear);
+        multiMenu.DropDownItems.Add(new ToolStripSeparator());
+        AddItem(multiMenu.DropDownItems, LocalizationManager.Get("Menu_SyncAll"), MenuPalette.Success, () => FireAndForget(() => _scheduler.ChangeWallpaperAsync()));
 
-        // 11. Settings...
-        var menuSettings = new ToolStripMenuItem($"⚙️ {LocalizationManager.Get("Menu_Settings")}")
-        {
-            ForeColor = Color.FromArgb(205, 214, 244)
-        };
-        menuSettings.Click += (_, _) => _showMainWindowAction();
-        menu.Items.Add(menuSettings);
-
+        menu.Items.Add(multiMenu);
         menu.Items.Add(new ToolStripSeparator());
+    }
 
-        // 12. Exit
-        var menuExit = new ToolStripMenuItem($"❌ {LocalizationManager.Get("Menu_Exit")}")
+    private static void AddItem(ToolStripItemCollection items, string text, Color color, Action onClick, bool enabled = true)
+    {
+        var item = new ToolStripMenuItem(text) { ForeColor = color, Enabled = enabled };
+        item.Click += (_, _) => onClick();
+        items.Add(item);
+    }
+
+    private static void FireAndForget(Func<Task> action) => _ = RunGuardedAsync(action);
+
+    private static async Task RunGuardedAsync(Func<Task> action)
+    {
+        try
         {
-            ForeColor = Color.FromArgb(243, 139, 168)
-        };
-        menuExit.Click += (_, _) => _exitAppAction();
-        menu.Items.Add(menuExit);
+            await action();
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.WriteLine("[TrayIconService] Tray action cancelled.");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Tray action failed: {ex}");
+        }
     }
 
     private static void ClearAndDisposeMenu(ContextMenuStrip menu)
@@ -280,20 +234,22 @@ public class TrayIconService : IDisposable
         }
     }
 
-    private void OpenCurrentPictureInExplorer()
+    /// <summary>Selects the image in Explorer, or opens the cache folder when the file is missing.</summary>
+    public static void OpenInExplorer(string? imagePath)
     {
-        var currentImg = _scheduler.GetCurrentActiveWallpaperPath();
-        if (!string.IsNullOrEmpty(currentImg) && File.Exists(currentImg))
-        {
-            try
-            {
-                Process.Start("explorer.exe", $"/select,\"{currentImg}\"");
-            }
-            catch { }
-        }
-        else
+        if (string.IsNullOrEmpty(imagePath) || !File.Exists(imagePath))
         {
             OpenCacheFolder();
+            return;
+        }
+
+        try
+        {
+            Process.Start("explorer.exe", $"/select,\"{imagePath}\"");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Failed to open Explorer: {ex.Message}");
         }
     }
 
@@ -308,7 +264,10 @@ public class TrayIconService : IDisposable
         {
             Process.Start("explorer.exe", cachePath);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Failed to open cache folder: {ex.Message}");
+        }
     }
 
     private static Icon LoadAppIcon()
@@ -326,7 +285,10 @@ public class TrayIconService : IDisposable
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Failed to extract process icon: {ex.Message}");
+        }
 
         // 2. Try loading from WPF pack application resource stream
         try
@@ -341,7 +303,10 @@ public class TrayIconService : IDisposable
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Failed to load packed icon: {ex.Message}");
+        }
 
         // 3. Try loading from filesystem candidates
         try
@@ -413,9 +378,28 @@ public class TrayIconService : IDisposable
                 _loadedIcon = null;
             }
 
+            if (_menuFont != null)
+            {
+                _menuFont.Dispose();
+                _menuFont = null;
+            }
+
             _disposed = true;
             GC.SuppressFinalize(this);
         }
+    }
+
+    private static class MenuPalette
+    {
+        public static readonly Color Background = Color.FromArgb(0x15, 0x18, 0x22);
+        public static readonly Color Hover = Color.FromArgb(0x22, 0x27, 0x36);
+        public static readonly Color Pressed = Color.FromArgb(0x1A, 0x1E, 0x2A);
+        public static readonly Color Border = Color.FromArgb(0x24, 0x29, 0x34);
+        public static readonly Color TextPrimary = Color.FromArgb(0xE6, 0xE8, 0xEE);
+        public static readonly Color TextSecondary = Color.FromArgb(0x86, 0x8E, 0xA0);
+        public static readonly Color Accent = Color.FromArgb(0x75, 0x95, 0xC3);
+        public static readonly Color Success = Color.FromArgb(0x5B, 0xA1, 0x71);
+        public static readonly Color Danger = Color.FromArgb(0xCC, 0x7D, 0x7D);
     }
 
     private class DarkMenuRenderer : ToolStripProfessionalRenderer
@@ -424,19 +408,19 @@ public class TrayIconService : IDisposable
 
         private class DarkColorTable : ProfessionalColorTable
         {
-            public override Color ToolStripDropDownBackground => Color.FromArgb(37, 37, 56);
-            public override Color MenuBorder => Color.FromArgb(62, 62, 88);
+            public override Color ToolStripDropDownBackground => MenuPalette.Background;
+            public override Color MenuBorder => MenuPalette.Border;
             public override Color MenuItemBorder => Color.Transparent;
-            public override Color MenuItemSelected => Color.FromArgb(62, 62, 88);
-            public override Color MenuItemSelectedGradientBegin => Color.FromArgb(62, 62, 88);
-            public override Color MenuItemSelectedGradientEnd => Color.FromArgb(62, 62, 88);
-            public override Color MenuItemPressedGradientBegin => Color.FromArgb(46, 46, 68);
-            public override Color MenuItemPressedGradientEnd => Color.FromArgb(46, 46, 68);
-            public override Color ImageMarginGradientBegin => Color.FromArgb(37, 37, 56);
-            public override Color ImageMarginGradientMiddle => Color.FromArgb(37, 37, 56);
-            public override Color ImageMarginGradientEnd => Color.FromArgb(37, 37, 56);
-            public override Color SeparatorDark => Color.FromArgb(62, 62, 88);
-            public override Color SeparatorLight => Color.FromArgb(62, 62, 88);
+            public override Color MenuItemSelected => MenuPalette.Hover;
+            public override Color MenuItemSelectedGradientBegin => MenuPalette.Hover;
+            public override Color MenuItemSelectedGradientEnd => MenuPalette.Hover;
+            public override Color MenuItemPressedGradientBegin => MenuPalette.Pressed;
+            public override Color MenuItemPressedGradientEnd => MenuPalette.Pressed;
+            public override Color ImageMarginGradientBegin => MenuPalette.Background;
+            public override Color ImageMarginGradientMiddle => MenuPalette.Background;
+            public override Color ImageMarginGradientEnd => MenuPalette.Background;
+            public override Color SeparatorDark => MenuPalette.Border;
+            public override Color SeparatorLight => MenuPalette.Border;
         }
     }
 }

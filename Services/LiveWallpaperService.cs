@@ -172,7 +172,16 @@ public class LiveWallpaperService
     public bool IsPaused { get; private set; }
     public bool PauseOnFullscreen { get; set; } = true;
     public bool PauseOnBattery { get; set; } = true;
-    public double Volume { get; set; } = 0.0;
+    private double _volume;
+    public double Volume
+    {
+        get => _volume;
+        set
+        {
+            _volume = double.IsFinite(value) ? Math.Clamp(value, 0.0, 1.0) : 0.0;
+            _activeWindow?.SetVolume(_volume);
+        }
+    }
     public string? CurrentVideoPath { get; private set; }
 
     public event Action<bool>? StateChanged;
@@ -239,6 +248,7 @@ public class LiveWallpaperService
         _monitorTimer?.Stop();
         _monitorTimer = null;
 
+        bool wasActive = _activeWindow != null;
         if (_activeWindow != null)
         {
             var helper = new System.Windows.Interop.WindowInteropHelper(_activeWindow);
@@ -248,7 +258,10 @@ public class LiveWallpaperService
         }
 
         IsPaused = false;
-        StateChanged?.Invoke(false);
+        if (wasActive)
+        {
+            StateChanged?.Invoke(false);
+        }
     }
 
     #endregion

@@ -1,6 +1,6 @@
 ﻿<#
-    publish.ps1 — Publish script for ZWall (Dual Mode: Full & Lite)
-    Adheres to AgentOption .NET Publish Release standard & ZeroUniverse rules.
+    publish.ps1 — Publish script for ZWall (.NET 10 Dual-Mode Release: Full & Lite)
+    Adheres to z-gate dotnet-publish-release standard (R_PUB) & ZeroUniverse rules.
 #>
 [CmdletBinding()]
 param(

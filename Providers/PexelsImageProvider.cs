@@ -1,5 +1,4 @@
-﻿using System.Net.Http;
-using System.Text.Json;
+﻿using System.Text.Json;
 using ZWall.Models;
 using ZWall.Services;
 
@@ -7,92 +6,39 @@ namespace ZWall.Providers;
 
 public class PexelsImageProvider : BaseHttpImageProvider
 {
-    public const string DefaultApiKey = ProviderConfig.DefaultPexelsApiKey;
+    private const string ProviderName = "Pexels";
 
     private readonly string _apiKey;
     private readonly string _rawQuery;
     private readonly TopicSelectionMode _topicMode;
-    private readonly Random _random = new();
 
     public PexelsImageProvider(string? apiKey, string? query, TopicSelectionMode topicMode = TopicSelectionMode.Random)
     {
-        _apiKey = string.IsNullOrWhiteSpace(apiKey) ? DefaultApiKey : apiKey.Trim();
+        _apiKey = apiKey?.Trim() ?? string.Empty;
         _rawQuery = string.IsNullOrWhiteSpace(query) ? "nature" : query.Trim();
         _topicMode = topicMode;
     }
 
     public override async Task<string?> GetNextImagePathAsync(CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrEmpty(_apiKey))
+        {
+            System.Diagnostics.Debug.WriteLine("[PexelsImageProvider] No API key configured.");
+            return null;
+        }
+
         try
         {
-            string currentTopic = TopicResolver.ResolveTopic(_rawQuery, _topicMode, "Pexels", "nature");
+            string currentTopic = TopicResolver.ResolveTopic(_rawQuery, _topicMode, ProviderName, "nature");
 
             for (int attempt = 0; attempt < 3; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                int randomPage = _random.Next(1, 10);
-                string url = $"https://api.pexels.com/v1/search?query={Uri.EscapeDataString(currentTopic)}&orientation=landscape&per_page=15&page={randomPage}";
-
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.Add("Authorization", _apiKey);
-
-                using var response = await SharedHttpClient.SendAsync(request, cancellationToken);
-                if (!response.IsSuccessStatusCode) continue;
-
-                var jsonString = await response.Content.ReadAsStringAsync(cancellationToken);
-                using var document = JsonDocument.Parse(jsonString);
-                var root = document.RootElement;
-
-                if (root.TryGetProperty("photos", out var photos) && photos.GetArrayLength() > 0)
+                var localPath = await TryFetchOnceAsync(currentTopic, cancellationToken).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(localPath))
                 {
-                    var candidates = new List<(string Url, string Title, string Author, string PhotoUrl)>();
-                    foreach (var photo in photos.EnumerateArray())
-                    {
-                        // Filter out any portrait or square images to avoid bad crops on widescreen monitors
-                        if (photo.TryGetProperty("width", out var wEl) && photo.TryGetProperty("height", out var hEl))
-                        {
-                            int w = wEl.GetInt32();
-                            int h = hEl.GetInt32();
-                            if (w <= h || (double)w / h < 1.15)
-                            {
-                                continue;
-                            }
-                        }
-
-                        if (photo.TryGetProperty("src", out var src) && src.TryGetProperty("original", out var imgEl))
-                        {
-                            var imgUrl = imgEl.GetString();
-                            if (!string.IsNullOrEmpty(imgUrl) && !BlacklistManager.Instance.IsBlacklisted(imgUrl))
-                            {
-                                string title = photo.TryGetProperty("alt", out var altProp) && !string.IsNullOrWhiteSpace(altProp.GetString())
-                                    ? altProp.GetString()!.Trim()
-                                    : currentTopic;
-                                string author = photo.TryGetProperty("photographer", out var authProp) ? authProp.GetString()?.Trim() ?? string.Empty : string.Empty;
-                                string photoUrl = photo.TryGetProperty("url", out var urlProp) ? urlProp.GetString()?.Trim() ?? string.Empty : string.Empty;
-
-                                candidates.Add((imgUrl, title, author, photoUrl));
-                            }
-                        }
-                    }
-
-                    if (candidates.Count > 0)
-                    {
-                        var chosen = candidates[_random.Next(candidates.Count)];
-                        var localPath = await DownloadAndCacheImageAsync(chosen.Url, "Pexels", cancellationToken);
-                        if (!string.IsNullOrEmpty(localPath))
-                        {
-                            WallpaperMetadataManager.Instance.Register(new WallpaperMetadata
-                            {
-                                FilePath = localPath,
-                                Title = chosen.Title,
-                                Author = chosen.Author,
-                                SourceUrl = chosen.PhotoUrl,
-                                Provider = "Pexels"
-                            });
-                            return localPath;
-                        }
-                    }
+                    return localPath;
                 }
             }
         }
@@ -106,5 +52,54 @@ public class PexelsImageProvider : BaseHttpImageProvider
         }
 
         return null;
+    }
+
+    private async Task<string?> TryFetchOnceAsync(string topic, CancellationToken cancellationToken)
+    {
+        int randomPage = Random.Shared.Next(1, 10);
+        string url = $"https://api.pexels.com/v1/search?query={Uri.EscapeDataString(topic)}&orientation=landscape&per_page=15&page={randomPage}";
+
+        using var document = await FetchJsonAsync(url, cancellationToken, r => r.Headers.Add("Authorization", _apiKey)).ConfigureAwait(false);
+        if (document is null || !document.RootElement.TryGetProperty("photos", out var photos) || photos.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var candidates = CollectCandidates(photos, topic);
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        var chosen = candidates[Random.Shared.Next(candidates.Count)];
+        return await DownloadAndRegisterAsync(chosen.Url, ProviderName, ProviderName, chosen.Title, chosen.Author, chosen.PhotoUrl, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static List<(string Url, string Title, string Author, string PhotoUrl)> CollectCandidates(JsonElement photos, string topic)
+    {
+        var candidates = new List<(string Url, string Title, string Author, string PhotoUrl)>();
+        foreach (var photo in photos.EnumerateArray())
+        {
+            if (photo.TryGetProperty("width", out var wEl) && photo.TryGetProperty("height", out var hEl)
+                && !IsLandscapeAspect(wEl.GetInt32(), hEl.GetInt32()))
+            {
+                continue;
+            }
+
+            if (!photo.TryGetProperty("src", out var src))
+            {
+                continue;
+            }
+
+            var imgUrl = ReadString(src, "original");
+            if (string.IsNullOrEmpty(imgUrl) || BlacklistManager.Instance.IsBlacklisted(imgUrl))
+            {
+                continue;
+            }
+
+            candidates.Add((imgUrl, ReadString(photo, "alt", topic), ReadString(photo, "photographer"), ReadString(photo, "url")));
+        }
+
+        return candidates;
     }
 }

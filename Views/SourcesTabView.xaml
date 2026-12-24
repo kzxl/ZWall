@@ -1,0 +1,319 @@
+<UserControl x:Class="ZWall.Views.SourcesTabView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:ZWall.Views">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="268"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Master list: wallpaper sources -->
+        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+            <TextBlock Text="{Binding SelectSourceTitleText}" Style="{StaticResource MutedCaptionTextStyle}"
+                       FontWeight="SemiBold" Margin="2,0,0,10"/>
+
+            <!-- 1. Pexels -->
+            <RadioButton Style="{StaticResource SourceCardStyle}" GroupName="WallpaperSourceGroup"
+                         IsChecked="{Binding IsSourcePexels, Mode=TwoWay}">
+                <StackPanel>
+                    <DockPanel LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding CardTitlePexelsText}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeSuccessStyle}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding BadgeUltraHdText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushSuccessFg}"/>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock Text="{Binding CardPexelsDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </RadioButton>
+
+            <!-- 2. Bing -->
+            <RadioButton Style="{StaticResource SourceCardStyle}" GroupName="WallpaperSourceGroup"
+                         IsChecked="{Binding IsSourceBing, Mode=TwoWay}">
+                <StackPanel>
+                    <DockPanel LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding CardTitleBingText}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeInfoStyle}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding BadgeDailyText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushInfoFg}"/>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock Text="{Binding CardBingDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </RadioButton>
+
+            <!-- 3. Wallhaven -->
+            <RadioButton Style="{StaticResource SourceCardStyle}" GroupName="WallpaperSourceGroup"
+                         IsChecked="{Binding IsSourceWallhaven, Mode=TwoWay}">
+                <StackPanel>
+                    <DockPanel LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding CardTitleWallhavenText}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeInfoStyle}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding BadgeArtText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushInfoFg}"/>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock Text="{Binding CardWallhavenDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </RadioButton>
+
+            <!-- 4. NASA -->
+            <RadioButton Style="{StaticResource SourceCardStyle}" GroupName="WallpaperSourceGroup"
+                         IsChecked="{Binding IsSourceNasa, Mode=TwoWay}">
+                <StackPanel>
+                    <DockPanel LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding CardTitleNasaText}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeWarningStyle}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding BadgeSpaceText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushWarningFg}"/>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock Text="{Binding CardNasaDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </RadioButton>
+
+            <!-- 5. Unsplash -->
+            <RadioButton Style="{StaticResource SourceCardStyle}" GroupName="WallpaperSourceGroup"
+                         IsChecked="{Binding IsSourceUnsplash, Mode=TwoWay}">
+                <StackPanel>
+                    <DockPanel LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding CardTitleUnsplashText}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeNeutralStyle}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding BadgeArtText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushTextSecondary}"/>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock Text="{Binding CardUnsplashDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </RadioButton>
+
+            <!-- 6. Reddit -->
+            <RadioButton Style="{StaticResource SourceCardStyle}" GroupName="WallpaperSourceGroup"
+                         IsChecked="{Binding IsSourceReddit, Mode=TwoWay}">
+                <StackPanel>
+                    <DockPanel LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding CardTitleRedditText}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeNeutralStyle}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding BadgeCommunityText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushTextSecondary}"/>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock Text="{Binding CardRedditDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </RadioButton>
+
+            <!-- 7. Local folder -->
+            <RadioButton Style="{StaticResource SourceCardStyle}" GroupName="WallpaperSourceGroup"
+                         IsChecked="{Binding IsSourceLocal, Mode=TwoWay}">
+                <StackPanel>
+                    <DockPanel LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding CardTitleLocalText}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource BrushTextPrimary}" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeNeutralStyle}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding BadgeOfflineText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushTextMuted}"/>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock Text="{Binding CardLocalDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </RadioButton>
+        </StackPanel>
+
+        <!-- Detail panel: single flat card -->
+        <Border Grid.Column="1" Style="{StaticResource CardBorderStyle}" VerticalAlignment="Top">
+            <StackPanel>
+
+                <!-- Shared topic mode bar (topic-capable sources only) -->
+                <Border Visibility="{Binding IsTopicSupportedSource, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource BrushBgInput}"
+                        BorderBrush="{DynamicResource BrushBorderSubtle}"
+                        BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,0,0,14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding TopicModeLabelText}" VerticalAlignment="Center"
+                                       FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,12,0"/>
+                            <RadioButton GroupName="GlobalTopicMode" Content="{Binding TopicModeRandomText}"
+                                         IsChecked="{Binding IsTopicModeRandom, Mode=TwoWay}"
+                                         VerticalAlignment="Center" Margin="0,0,14,0"/>
+                            <RadioButton GroupName="GlobalTopicMode" Content="{Binding TopicModeSequentialText}"
+                                         IsChecked="{Binding IsTopicModeSequential, Mode=TwoWay}"
+                                         VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="{Binding ClearTopicsBtnText}"
+                                Command="{Binding ClearCurrentTopicsCommand}"
+                                Style="{StaticResource SecondaryButton}" Padding="10,3" FontSize="11.5"
+                                VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+
+                <!-- Pexels config -->
+                <StackPanel Visibility="{Binding IsPexelsPanelVisible, Converter={StaticResource BoolToVis}}">
+                    <DockPanel LastChildFill="False" Margin="0,0,0,12">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding ConfigPexelsTitleText}"
+                                   Style="{StaticResource SectionHeaderTextStyle}" VerticalAlignment="Center"/>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource BadgeSuccessStyle}" VerticalAlignment="Center"
+                                Visibility="{Binding HasPexelsApiKey, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding KeyValidText}" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource BrushSuccessFg}"/>
+                        </Border>
+                    </DockPanel>
+                    <TextBlock Text="{Binding PexelsQueryLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,2"/>
+                    <TextBlock Text="{Binding TopicHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding PexelsQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding QuickTopicHintText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               Margin="0,0,0,6"/>
+                    <WrapPanel Margin="0,0,0,10">
+                        <Button Content="nature" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="nature"/>
+                        <Button Content="cyberpunk" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="cyberpunk"/>
+                        <Button Content="minimal" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="minimal"/>
+                        <Button Content="architecture" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="architecture"/>
+                        <Button Content="space" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="space"/>
+                        <Button Content="abstract" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="abstract"/>
+                        <Button Content="city" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="city"/>
+                        <Button Content="ocean" Style="{StaticResource ChipButton}" Command="{Binding SelectPexelsTagCommand}" CommandParameter="ocean"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding PexelsApiKeyLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,6"/>
+                    <views:SecretBox Value="{Binding PexelsApiKey}" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding PexelsKeyHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <!-- Wallhaven config -->
+                <StackPanel Visibility="{Binding IsWallhavenPanelVisible, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding ConfigWallhavenTitleText}" Style="{StaticResource SectionHeaderTextStyle}"
+                               Margin="0,0,0,12"/>
+                    <TextBlock Text="{Binding WallhavenQueryLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,2"/>
+                    <TextBlock Text="{Binding TopicHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding WallhavenQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding QuickTopicHintText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               Margin="0,0,0,6"/>
+                    <WrapPanel Margin="0,0,0,10">
+                        <Button Content="nature" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="nature"/>
+                        <Button Content="anime" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="anime"/>
+                        <Button Content="cyberpunk" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="cyberpunk"/>
+                        <Button Content="landscape" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="landscape"/>
+                        <Button Content="fantasy" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="fantasy"/>
+                        <Button Content="space" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="space"/>
+                        <Button Content="cars" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="cars"/>
+                        <Button Content="WLOP" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="WLOP"/>
+                        <Button Content="Guweiz" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="Guweiz"/>
+                        <Button Content="ghostblade" Style="{StaticResource ChipButton}" Command="{Binding SelectWallhavenTagCommand}" CommandParameter="ghostblade"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding WallhavenApiKeyLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,6"/>
+                    <views:SecretBox Value="{Binding WallhavenApiKey}"/>
+                </StackPanel>
+
+                <!-- Reddit config -->
+                <StackPanel Visibility="{Binding IsRedditPanelVisible, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding ConfigRedditTitleText}" Style="{StaticResource SectionHeaderTextStyle}"
+                               Margin="0,0,0,12"/>
+                    <TextBlock Text="{Binding RedditSubLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,2"/>
+                    <TextBlock Text="{Binding TopicHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding RedditSubreddit, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding QuickTopicHintText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               Margin="0,0,0,6"/>
+                    <WrapPanel>
+                        <Button Content="wallpapers" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="wallpapers"/>
+                        <Button Content="EarthPorn" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="EarthPorn"/>
+                        <Button Content="spaceporn" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="spaceporn"/>
+                        <Button Content="AnimeWallpaper" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="AnimeWallpaper"/>
+                        <Button Content="Cyberpunk" Style="{StaticResource ChipButton}" Command="{Binding SelectRedditTagCommand}" CommandParameter="Cyberpunk"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding RedditClientIdLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,10,0,6"/>
+                    <views:SecretBox Value="{Binding RedditClientId}" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding RedditClientIdHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <!-- Local folder config -->
+                <StackPanel Visibility="{Binding IsLocalPanelVisible, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding ConfigLocalTitleText}" Style="{StaticResource SectionHeaderTextStyle}"
+                               Margin="0,0,0,12"/>
+                    <TextBlock Text="{Binding LocalFolderPathLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,6"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Text="{Binding LocalFolderPath, UpdateSourceTrigger=PropertyChanged}"
+                                 VerticalContentAlignment="Center"/>
+                        <Button Grid.Column="1" Content="{Binding BrowseBtnText}" Command="{Binding BrowseFolderCommand}"
+                                Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"/>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Unsplash config -->
+                <StackPanel Visibility="{Binding IsUnsplashPanelVisible, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding ConfigUnsplashTitleText}" Style="{StaticResource SectionHeaderTextStyle}"
+                               Margin="0,0,0,12"/>
+                    <TextBlock Text="{Binding UnsplashQueryLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,2"/>
+                    <TextBlock Text="{Binding TopicHelpText}" Style="{StaticResource MutedCaptionTextStyle}"
+                               TextWrapping="Wrap" Margin="0,0,0,6"/>
+                    <TextBox Text="{Binding UnsplashQuery, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
+                    <TextBlock Text="{Binding UnsplashApiKeyLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,6"/>
+                    <views:SecretBox Value="{Binding UnsplashApiKey}"/>
+                </StackPanel>
+
+                <!-- Bing: no configuration required -->
+                <TextBlock Visibility="{Binding IsSourceBing, Converter={StaticResource BoolToVis}}"
+                           Text="{Binding BingNoConfigHintText}"
+                           Foreground="{DynamicResource BrushSuccessFg}" TextWrapping="Wrap"/>
+
+                <!-- NASA: no configuration required -->
+                <TextBlock Visibility="{Binding IsSourceNasa, Converter={StaticResource BoolToVis}}"
+                           Text="{Binding NasaNoConfigHintText}"
+                           Foreground="{DynamicResource BrushSuccessFg}" TextWrapping="Wrap"/>
+
+                <!-- Integrated divider: quick sample preview -->
+                <Border BorderBrush="{DynamicResource BrushBorderSubtle}" BorderThickness="0,1,0,0"
+                        Margin="0,16,0,0" Padding="0,14,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="{Binding QuickSampleTitleText}" FontWeight="SemiBold" FontSize="12.5"
+                                       Foreground="{DynamicResource BrushTextPrimary}"/>
+                            <TextBlock Text="{Binding QuickSampleDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                                       TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="{Binding TestSampleBtnText}" Command="{Binding TestSampleCommand}"
+                                Style="{StaticResource SecondaryButton}" VerticalAlignment="Center"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

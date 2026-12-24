@@ -1,0 +1,238 @@
+<UserControl x:Class="ZWall.Views.DisplaysTabView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:ZWall.Models">
+    <StackPanel>
+
+        <!-- Card 1: Display Mode & Scale -->
+        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="{Binding ModeSectionText}" Style="{StaticResource SectionHeaderTextStyle}" Margin="0,0,0,12"/>
+
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <RadioButton Grid.Column="0" GroupName="DisplayModeGroup"
+                                 Content="{Binding ModeSyncedText}"
+                                 IsChecked="{Binding IsModeSynced, Mode=TwoWay}"
+                                 VerticalContentAlignment="Center" Margin="0,0,8,0"/>
+                    <RadioButton Grid.Column="1" GroupName="DisplayModeGroup"
+                                 Content="{Binding ModePerMonitorText}"
+                                 IsChecked="{Binding IsModePerMonitor, Mode=TwoWay}"
+                                 VerticalContentAlignment="Center" Margin="0,0,8,0"/>
+                    <RadioButton Grid.Column="2" GroupName="DisplayModeGroup"
+                                 Content="{Binding ModeSpanText}"
+                                 IsChecked="{Binding IsModeSpan, Mode=TwoWay}"
+                                 VerticalContentAlignment="Center"/>
+                </Grid>
+
+                <!-- InfoBar: Per-monitor mode -->
+                <Border Background="{DynamicResource BrushInfoBg}"
+                        BorderBrush="{DynamicResource BrushInfoBorder}"
+                        BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,0,0,12"
+                        Visibility="{Binding IsModePerMonitor, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding PerMonitorActiveBannerText}"
+                               Foreground="{DynamicResource BrushInfoFg}"
+                               FontSize="12" TextWrapping="Wrap"/>
+                </Border>
+
+                <!-- InfoBar: Synced mode -->
+                <Border Background="{DynamicResource BrushBgInput}"
+                        BorderBrush="{DynamicResource BrushBorderSubtle}"
+                        BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,0,0,12"
+                        Visibility="{Binding IsModeSynced, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding SyncedActiveBannerText}"
+                               Foreground="{DynamicResource BrushTextSecondary}"
+                               FontSize="12" TextWrapping="Wrap"/>
+                </Border>
+
+                <!-- Scale row -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="140"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding ScaleLabelText}" VerticalAlignment="Center"
+                               Foreground="{DynamicResource BrushTextSecondary}"/>
+                    <ComboBox Grid.Column="1" SelectedValue="{Binding Scale, Mode=TwoWay}" SelectedValuePath="Tag">
+                        <ComboBoxItem Content="{Binding ScaleFillText}" Tag="{x:Static models:WallpaperScale.Fill}"/>
+                        <ComboBoxItem Content="{Binding ScaleFitText}" Tag="{x:Static models:WallpaperScale.Fit}"/>
+                        <ComboBoxItem Content="{Binding ScaleStretchText}" Tag="{x:Static models:WallpaperScale.Stretch}"/>
+                        <ComboBoxItem Content="{Binding ScaleCenterText}" Tag="{x:Static models:WallpaperScale.Center}"/>
+                        <ComboBoxItem Content="{Binding ScaleTileText}" Tag="{x:Static models:WallpaperScale.Tile}"/>
+                        <ComboBoxItem Content="{Binding ScaleSpanText}" Tag="{x:Static models:WallpaperScale.Span}"/>
+                    </ComboBox>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Section 2: Display Topology header -->
+        <Grid Margin="2,4,2,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="{Binding DetectedMonitorsTitleText}"
+                       Style="{StaticResource SectionHeaderTextStyle}" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}"
+                    Command="{Binding RefreshMonitorsCommand}"
+                    Padding="10,4" FontSize="12">
+                <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource IconPathStyle}" Data="{DynamicResource IconRefresh}"
+                          Width="13" Height="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding RefreshDisplaysBtnText}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- Empty state (AS-12) -->
+        <Border Style="{StaticResource CardBorderStyle}"
+                Visibility="{Binding HasMonitors, Converter={StaticResource InverseBoolToVis}}">
+            <StackPanel HorizontalAlignment="Center" Margin="0,12">
+                <Path Style="{StaticResource IconPathStyle}" Data="{DynamicResource IconMonitor}"
+                      Width="28" Height="28" HorizontalAlignment="Center" Margin="0,0,0,10"
+                      TextElement.Foreground="{DynamicResource BrushTextMuted}"/>
+                <TextBlock Text="{Binding EmptyMonitorsTitleText}" FontWeight="SemiBold" FontSize="13"
+                           Foreground="{DynamicResource BrushTextPrimary}"
+                           HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                <TextBlock Text="{Binding EmptyMonitorsDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                           HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                <Button Content="{Binding RefreshDisplaysBtnText}" Command="{Binding RefreshMonitorsCommand}"
+                        Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Populated state -->
+        <ItemsControl ItemsSource="{Binding Monitors}"
+                      Visibility="{Binding HasMonitors, Converter={StaticResource BoolToVis}}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,10">
+                        <StackPanel>
+
+                            <!-- Header row -->
+                            <DockPanel Margin="0,0,0,12" LastChildFill="False">
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding DisplayTitle}"
+                                           FontWeight="SemiBold" FontSize="13"
+                                           Foreground="{DynamicResource BrushPrimaryAccent}"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock DockPanel.Dock="Left" Text="{Binding ResolutionText}"
+                                           Style="{StaticResource MutedCaptionTextStyle}"
+                                           Typography.NumeralAlignment="Tabular"
+                                           VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource BadgeSuccessStyle}"
+                                        VerticalAlignment="Center" Margin="6,0,0,0">
+                                    <TextBlock Text="{Binding DataContext.ConnectedStatusText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                               FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource BrushSuccessFg}"/>
+                                </Border>
+                                <Border DockPanel.Dock="Right" Style="{StaticResource BadgeSuccessStyle}"
+                                        VerticalAlignment="Center" Margin="6,0,0,0"
+                                        Visibility="{Binding IsPrimary, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding PrimaryBadgeText}"
+                                               FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource BrushSuccessFg}"/>
+                                </Border>
+                            </DockPanel>
+
+                            <!-- Body -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="182"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Left: thumbnail -->
+                                <StackPanel Grid.Column="0">
+                                    <Border Width="168" Height="96" HorizontalAlignment="Left"
+                                            Background="{DynamicResource BrushBgMedia}"
+                                            BorderBrush="{DynamicResource BrushBorderDefault}"
+                                            BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                                        <Grid>
+                                            <Image Source="{Binding CurrentWallpaperPath, Converter={StaticResource ImagePathToBitmap}, ConverterParameter=360}"
+                                                   Stretch="UniformToFill"/>
+                                            <TextBlock Text="{Binding DataContext.PreviewPlaceholderText, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       Style="{StaticResource MutedCaptionTextStyle}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       TextAlignment="Center" TextWrapping="Wrap" Margin="8,0"
+                                                       Visibility="{Binding HasWallpaper, Converter={StaticResource InverseBoolToVis}}"/>
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock Text="{Binding WallpaperFileName}"
+                                               Style="{StaticResource MutedCaptionTextStyle}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding CurrentWallpaperPath}"
+                                               Width="168" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                                </StackPanel>
+
+                                <!-- Right: configuration -->
+                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="96"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding SourceLabelText}" FontSize="12"
+                                                   Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="1"
+                                                  SelectedValue="{Binding SelectedSourceType, Mode=TwoWay}"
+                                                  SelectedValuePath="Tag">
+                                            <ComboBoxItem Content="{Binding SourceUseGlobalText}" Tag="UseGlobal"/>
+                                            <ComboBoxItem Content="{Binding SourcePexelsLabel}" Tag="Pexels"/>
+                                            <ComboBoxItem Content="{Binding SourceWallhavenLabel}" Tag="Wallhaven"/>
+                                            <ComboBoxItem Content="{Binding SourceBingLabel}" Tag="BingDaily"/>
+                                            <ComboBoxItem Content="{Binding SourceRedditLabel}" Tag="Reddit"/>
+                                            <ComboBoxItem Content="{Binding SourceLocalLabel}" Tag="Local"/>
+                                            <ComboBoxItem Content="{Binding SourceNasaLabel}" Tag="Nasa"/>
+                                            <ComboBoxItem Content="{Binding SourceUnsplashLabel}" Tag="Unsplash"/>
+                                        </ComboBox>
+                                    </Grid>
+
+                                    <!-- Local folder row -->
+                                    <Grid Margin="0,0,0,8"
+                                          Visibility="{Binding IsLocalSource, Converter={StaticResource BoolToVis}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="96"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding FolderLabelText}" FontSize="12"
+                                                   Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding CustomFolderPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 VerticalContentAlignment="Center"/>
+                                        <Button Grid.Column="2" Content="{Binding BrowseBtnText}"
+                                                Command="{Binding BrowseFolderCommand}"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Padding="10,4" FontSize="12" Margin="6,0,0,0"/>
+                                    </Grid>
+
+                                    <!-- Query row -->
+                                    <Grid Margin="0,0,0,8"
+                                          Visibility="{Binding IsQuerySource, Converter={StaticResource BoolToVis}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="96"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding KeywordsLabelText}" FontSize="12"
+                                                   Foreground="{DynamicResource BrushTextSecondary}" VerticalAlignment="Center"/>
+                                        <TextBox Grid.Column="1" Text="{Binding CustomQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 VerticalContentAlignment="Center"/>
+                                    </Grid>
+
+                                    <Button Content="{Binding EffectiveChangeBtnText}"
+                                            Command="{Binding ChangeWallpaperCommand}"
+                                            Style="{StaticResource SecondaryButton}"
+                                            Padding="12,5" FontSize="12"
+                                            HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

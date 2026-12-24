@@ -14,7 +14,7 @@ public class ImageProviderFactory : IImageProviderFactory
         var type = config.Type?.ToLowerInvariant() ?? string.Empty;
         return type switch
         {
-            "reddit" => new RedditImageProvider(config.RedditSubreddit, config.TopicMode),
+            "reddit" => new RedditImageProvider(config.RedditSubreddit, config.RedditClientId, config.TopicMode),
             "wallhaven" => new WallhavenImageProvider(config.WallhavenQuery, config.WallhavenApiKey, config.TopicMode),
             "nasa" or "apod" => new NasaApodImageProvider(config.NasaApiKey),
             "unsplash" => new UnsplashImageProvider(config.UnsplashApiKey, config.UnsplashQuery, config.TopicMode),

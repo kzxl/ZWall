@@ -33,7 +33,7 @@ public class MonitorItemViewModel : ViewModelBase
     public uint DisplayIndex => Info.Index + 1;
 
     public string ResolutionText => $"{Width} × {Height}";
-    public string DisplayTitle => $"Màn hình {DisplayIndex}: {FriendlyName}";
+    public string DisplayTitle => $"{LocalizationManager.Get("UI_MonitorPrefix")} {DisplayIndex}";
 
     public string CurrentWallpaperPath
     {
@@ -87,8 +87,16 @@ public class MonitorItemViewModel : ViewModelBase
     public bool IsChanging
     {
         get => _isChanging;
-        set => SetProperty(ref _isChanging, value);
+        set
+        {
+            if (SetProperty(ref _isChanging, value))
+            {
+                OnPropertyChanged(nameof(EffectiveChangeBtnText));
+            }
+        }
     }
+
+    public string EffectiveChangeBtnText => IsChanging ? LocalizationManager.Get("UI_ChangingBtn") : ChangeThisBtnText;
 
     // Localization strings
     public string SourceLabelText => LocalizationManager.Get("UI_MonitorSourceLabel");
@@ -99,6 +107,14 @@ public class MonitorItemViewModel : ViewModelBase
     public string CurrentLabelText => LocalizationManager.Get("UI_CurrentWallpaperLabel");
     public string BrowseBtnText => LocalizationManager.Get("UI_BrowseBtn");
     public string SourceUseGlobalText => LocalizationManager.Get("UI_SourceUseGlobal");
+
+    public string SourcePexelsLabel => LocalizationManager.Get("UI_SourcePexels");
+    public string SourceWallhavenLabel => LocalizationManager.Get("UI_SourceWallhaven");
+    public string SourceBingLabel => LocalizationManager.Get("UI_SourceBing");
+    public string SourceRedditLabel => LocalizationManager.Get("UI_SourceReddit");
+    public string SourceLocalLabel => LocalizationManager.Get("UI_SourceLocal");
+    public string SourceNasaLabel => LocalizationManager.Get("UI_SourceNasa");
+    public string SourceUnsplashLabel => LocalizationManager.Get("UI_SourceUnsplash");
 
     public ICommand ChangeWallpaperCommand { get; }
     public ICommand BrowseFolderCommand { get; }
@@ -115,7 +131,6 @@ public class MonitorItemViewModel : ViewModelBase
         _appSettings = appSettings ?? throw new ArgumentNullException(nameof(appSettings));
         _showToast = showToast ?? throw new ArgumentNullException(nameof(showToast));
 
-        // Initialize current wallpaper
         if (!string.IsNullOrWhiteSpace(info.CurrentWallpaper))
         {
             _currentWallpaperPath = info.CurrentWallpaper;
@@ -125,7 +140,6 @@ public class MonitorItemViewModel : ViewModelBase
             _currentWallpaperPath = cur;
         }
 
-        // Initialize configuration from savedConfig
         if (savedConfig?.Source != null && !string.IsNullOrWhiteSpace(savedConfig.Source.Type))
         {
             _selectedSourceType = savedConfig.Source.Type;
@@ -171,17 +185,17 @@ public class MonitorItemViewModel : ViewModelBase
                 {
                     CurrentWallpaperPath = newPath;
                 }
-                _showToast($"Đã đổi ảnh màn hình {DisplayIndex} ({FriendlyName}) thành công!", "Success");
+                _showToast(string.Format(LocalizationManager.Get("Msg_MonitorChanged"), DisplayIndex), "Success");
             }
             else
             {
-                _showToast($"Không thể đổi ảnh màn hình {DisplayIndex}. Vui lòng thử lại!", "Warning");
+                _showToast(string.Format(LocalizationManager.Get("Msg_MonitorChangeFailed"), DisplayIndex), "Warning");
             }
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[MonitorItemViewModel] Error changing wallpaper: {ex.Message}");
-            _showToast($"Lỗi: {ex.Message}", "Error");
+            _showToast($"{string.Format(LocalizationManager.Get("Msg_MonitorChangeFailed"), DisplayIndex)} ({ex.Message})", "Error");
         }
         finally
         {
@@ -191,11 +205,7 @@ public class MonitorItemViewModel : ViewModelBase
 
     public void SaveToSettingsConfig()
     {
-        var existing = _appSettings.Monitors.FirstOrDefault(m => 
-            (!string.IsNullOrEmpty(m.MonitorId) && m.MonitorId == MonitorId) ||
-            (!string.IsNullOrEmpty(m.DeviceName) && m.DeviceName == DeviceName));
-
-        var targetConfig = existing;
+        var targetConfig = _appSettings.FindMonitorConfig(MonitorId, DeviceName);
         if (targetConfig == null)
         {
             targetConfig = new MonitorConfig
@@ -224,6 +234,7 @@ public class MonitorItemViewModel : ViewModelBase
                 WallhavenQuery = string.IsNullOrWhiteSpace(CustomQuery) ? "nature" : CustomQuery.Trim(),
                 WallhavenApiKey = _appSettings.GlobalSource.WallhavenApiKey,
                 RedditSubreddit = string.IsNullOrWhiteSpace(CustomQuery) ? "wallpapers" : CustomQuery.Trim(),
+                RedditClientId = _appSettings.GlobalSource.RedditClientId,
                 UnsplashQuery = string.IsNullOrWhiteSpace(CustomQuery) ? "landscape" : CustomQuery.Trim(),
                 UnsplashApiKey = _appSettings.GlobalSource.UnsplashApiKey,
                 TopicMode = _appSettings.GlobalSource.TopicMode
@@ -233,6 +244,7 @@ public class MonitorItemViewModel : ViewModelBase
 
     public void RefreshLocalization()
     {
+        OnPropertyChanged(nameof(DisplayTitle));
         OnPropertyChanged(nameof(SourceLabelText));
         OnPropertyChanged(nameof(ChangeThisBtnText));
         OnPropertyChanged(nameof(PrimaryBadgeText));
@@ -242,5 +254,13 @@ public class MonitorItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(BrowseBtnText));
         OnPropertyChanged(nameof(SourceUseGlobalText));
         OnPropertyChanged(nameof(WallpaperFileName));
+        OnPropertyChanged(nameof(EffectiveChangeBtnText));
+        OnPropertyChanged(nameof(SourcePexelsLabel));
+        OnPropertyChanged(nameof(SourceWallhavenLabel));
+        OnPropertyChanged(nameof(SourceBingLabel));
+        OnPropertyChanged(nameof(SourceRedditLabel));
+        OnPropertyChanged(nameof(SourceLocalLabel));
+        OnPropertyChanged(nameof(SourceNasaLabel));
+        OnPropertyChanged(nameof(SourceUnsplashLabel));
     }
 }

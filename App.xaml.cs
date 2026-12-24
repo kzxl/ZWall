@@ -19,6 +19,7 @@ public partial class App : Application
     private Scheduler? _scheduler;
     private MainWindow? _mainWindow;
     private AppSettings _settings = new();
+    private readonly LiveWallpaperService _liveWallpaperService = new();
 
     [DllImport("kernel32.dll")]
     private static extern bool SetProcessWorkingSetSize(IntPtr proc, int min, int max);
@@ -53,19 +54,10 @@ public partial class App : Application
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        // Initialize ZeroUI Standard Theme Engine & Control Styles
-        ZeroUI.Core.Theme.ZeroSkinManager.ResetToDefaults();
-        ZeroUI.Wpf.Theme.ZeroThemeEngine.Initialize(this, "obsidian_dark");
-        ZeroUI.Wpf.Theme.ZeroWpfStyles.ApplyStyles(this);
-        SyncZeroUiTokens();
-
-        ZeroUI.Wpf.Theme.ZeroWpfTheme.ThemeChanged += () =>
-        {
-            Dispatcher.BeginInvoke(new Action(SyncZeroUiTokens));
-        };
-
-        // 2. Load Settings & Localization
+        // 2. Load Settings first so the saved theme is honored on startup
         _settings = AppSettings.Load();
+        _settings.Theme = ThemeTokenService.Apply(this, _settings.Theme);
+
         UpdateAppLanguage(_settings.Language);
 
         _scheduler = new Scheduler(_settings);
@@ -118,11 +110,15 @@ public partial class App : Application
             {
                 _mainWindow?.Hide();
                 TrimWorkingSetMemory();
-            });
+            }, _liveWallpaperService);
 
             _mainWindow = new MainWindow(viewModel);
             _mainWindow.Closed += (_, _) =>
             {
+                if (_mainWindow?.DataContext is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                }
                 _mainWindow = null;
                 TrimWorkingSetMemory();
             };
@@ -148,28 +144,9 @@ public partial class App : Application
         catch { }
     }
 
-    private void SyncZeroUiTokens()
-    {
-        Resources["BrushBgDark"] = Resources["ZeroUI.BgPrimary"];
-        Resources["BrushBgCard"] = Resources["ZeroUI.BgCard"];
-        Resources["BrushBgCardElevated"] = Resources["ZeroUI.BgActive"];
-        Resources["BrushBgInput"] = Resources["ZeroUI.BgInput"];
-        Resources["BrushBgHover"] = Resources["ZeroUI.BgHover"];
-        Resources["BrushBorderDefault"] = Resources["ZeroUI.BorderDefault"];
-        Resources["BrushBorderSubtle"] = Resources["ZeroUI.BorderSubtle"];
-        Resources["BrushPrimaryAccent"] = Resources["ZeroUI.PrimaryAccent"];
-        Resources["BrushPrimaryAccentDark"] = Resources["ZeroUI.PrimaryAccentDark"];
-        Resources["BrushSecondaryAccent"] = Resources["ZeroUI.SecondaryAccent"];
-        Resources["BrushTextPrimary"] = Resources["ZeroUI.TextPrimary"];
-        Resources["BrushTextSecondary"] = Resources["ZeroUI.TextSecondary"];
-        Resources["BrushTextMuted"] = Resources["ZeroUI.TextMuted"];
-        Resources["BrushDangerAccent"] = Resources["ZeroUI.DangerAccent"];
-        Resources["BrushSuccessAccent"] = Resources["ZeroUI.SuccessAccent"];
-        Resources["BrushWarningAccent"] = Resources["ZeroUI.WarningAccent"];
-    }
-
     public void ExitApplication()
     {
+        _liveWallpaperService.Stop();
         _scheduler?.Stop();
         _scheduler?.Dispose();
 
@@ -204,6 +181,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _liveWallpaperService.Stop();
+        _scheduler?.Stop();
+        _scheduler?.Dispose();
         _trayIconService?.Dispose();
         _singleInstanceMutex?.Dispose();
         base.OnExit(e);

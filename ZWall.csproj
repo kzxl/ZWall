@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -8,14 +8,15 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.1.0</Version>
+    <AssemblyVersion>2.1.0.0</AssemblyVersion>
+    <FileVersion>2.1.0.0</FileVersion>
     <Authors>kzxl</Authors>
     <RootNamespace>ZWall</RootNamespace>
     <AssemblyName>ZWall</AssemblyName>
     <Product>ZWall</Product>
-    <Description>Modern Windows desktop wallpaper switcher with per-monitor rotation, 7 curated online sources, and ZeroUI dark theme.</Description>
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**</DefaultItemExcludes>
+    <Description>Modern Windows desktop wallpaper switcher with per-monitor rotation, 7 curated online sources, and a flat dark/light theme.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,10 +26,4 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
-    <PackageReference Include="ZeroUI.Wpf" Version="1.5.0" />
-  </ItemGroup>
-
 </Project>
