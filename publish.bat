@@ -1,13 +1,13 @@
 @echo off
-echo ======= AUTO WALLPAPER CHANGER PUBLISH (.NET 10) =======
-echo 1. Build FULL (Self-contained, khong can cai .NET Runtime)
-echo 2. Build LITE (Framework-dependent, can cai .NET 10 Runtime)
-echo =========================================================
-echo Dang build phien ban FULL...
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o ./publish/full
+echo ======= ZWALL PUBLISH (.NET 10 DUAL-MODE RELEASE) =======
+echo 1. Build FULL (Self-contained single file, no .NET Runtime required)
+echo 2. Build LITE (Framework-dependent single file, requires .NET 10 Runtime)
+echo ==========================================================
+echo Building FULL release...
+dotnet publish ZWall.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o ./publish/full
 echo.
-echo Dang build phien ban LITE...
-dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./publish/lite
+echo Building LITE release...
+dotnet publish ZWall.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o ./publish/lite
 echo.
-echo Hoan thanh! File publish nam trong thu muc publish/full va publish/lite
+echo Done. Publish outputs: publish/full and publish/lite
 pause
