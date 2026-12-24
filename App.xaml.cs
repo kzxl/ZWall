@@ -56,18 +56,7 @@ public partial class App : Application
 
         // 2. Load Settings first so the saved theme is honored on startup
         _settings = AppSettings.Load();
-        string activeSkin = ThemeTokenService.NormalizeTheme(_settings.Theme);
-        _settings.Theme = activeSkin;
-
-        ZeroUI.Core.Theme.ZeroSkinManager.ResetToDefaults();
-        ZeroUI.Wpf.Theme.ZeroThemeEngine.Initialize(this, activeSkin);
-        ZeroUI.Wpf.Theme.ZeroWpfStyles.ApplyStyles(this);
-        ThemeTokenService.Sync(this);
-
-        ZeroUI.Wpf.Theme.ZeroWpfTheme.ThemeChanged += () =>
-        {
-            Dispatcher.BeginInvoke(new Action(() => ThemeTokenService.Sync(this)));
-        };
+        _settings.Theme = ThemeTokenService.Apply(this, _settings.Theme);
 
         UpdateAppLanguage(_settings.Language);
 

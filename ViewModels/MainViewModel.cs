@@ -281,14 +281,14 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     #region Theme & Playback Controls
 
-    public bool IsDarkTheme => ZeroUI.Wpf.Theme.ZeroThemeEngine.IsDark;
-    public string Theme => IsDarkTheme ? "obsidian_dark" : "clean_light";
+    public bool IsDarkTheme => ThemeTokenService.IsDark;
+    public string Theme => ThemeTokenService.CurrentTheme;
     public string ThemeToggleText => IsDarkTheme ? LocalizationManager.Get("UI_ThemeLight") : LocalizationManager.Get("UI_ThemeDark");
 
     private void ToggleTheme()
     {
-        ZeroUI.Wpf.Theme.ZeroThemeEngine.ToggleTheme();
-        _settings.Theme = Theme;
+        var target = IsDarkTheme ? ThemeTokenService.LightTheme : ThemeTokenService.DarkTheme;
+        _settings.Theme = ThemeTokenService.Apply(System.Windows.Application.Current, target);
         _settings.Save();
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(Theme));

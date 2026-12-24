@@ -5,6 +5,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/ZWallControls.xaml"/>
                 <ResourceDictionary Source="Themes/ZWallIcons.xaml"/>
                 <ResourceDictionary Source="Themes/ZWallTheme.xaml"/>
             </ResourceDictionary.MergedDictionaries>

@@ -3,8 +3,8 @@
                     xmlns:common="clr-namespace:ZWall.Common">
 
     <!--
-        ZWall flat theme. All brush keys (Brush*) are populated at runtime by ThemeTokenService.Sync()
-        from the active ZeroUI skin, so every lookup here is a DynamicResource.
+        ZWall flat theme. All brush keys (Brush*) are populated at runtime by ThemeTokenService.Apply()
+        from the active palette, so every lookup here is a DynamicResource.
     -->
 
     <!-- Shared converters -->

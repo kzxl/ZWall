@@ -1,34 +1,86 @@
 using System.Windows.Media;
 using Application = System.Windows.Application;
+using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
+using ColorConverter = System.Windows.Media.ColorConverter;
 
 namespace ZWall.Services;
 
-/// <summary>Maps the active ZeroUI skin to ZWall brushes with WCAG AA text contrast.</summary>
+/// <summary>
+/// Owns the two ZWall palettes: writes the base Palette.* brushes used by the control styles,
+/// then derives the Brush* tokens with WCAG AA text contrast.
+/// </summary>
 public static class ThemeTokenService
 {
+    public const string DarkTheme = "obsidian_dark";
+    public const string LightTheme = "clean_light";
+
+    private static readonly IReadOnlyDictionary<string, string> DarkPalette = new Dictionary<string, string>
+    {
+        ["BgPrimary"] = "#11131F", ["BgCard"] = "#181A28", ["BgInput"] = "#1D2034", ["BgHover"] = "#262A44",
+        ["BgActive"] = "#32385C", ["BgDisabled"] = "#151824",
+        ["BorderDefault"] = "#2E344E", ["BorderSubtle"] = "#23273C", ["BorderFocus"] = "#818CF8",
+        ["PrimaryAccent"] = "#818CF8", ["PrimaryAccentDark"] = "#6366F1", ["SecondaryAccent"] = "#A78BFA",
+        ["TextPrimary"] = "#F1F5F9", ["TextSecondary"] = "#94A3B8", ["TextMuted"] = "#64748B",
+        ["SuccessAccent"] = "#A6E3A1", ["WarningAccent"] = "#F9E2AF", ["DangerAccent"] = "#F38BA8", ["InfoAccent"] = "#89DCEB",
+        ["SelectionBackground"] = "#1E3A8A", ["SelectionForeground"] = "#FFFFFF",
+        ["ScrollThumb"] = "#334155", ["ScrollThumbHover"] = "#64748B"
+    };
+
+    private static readonly IReadOnlyDictionary<string, string> LightPalette = new Dictionary<string, string>
+    {
+        ["BgPrimary"] = "#F8F9FC", ["BgCard"] = "#FFFFFF", ["BgInput"] = "#F1F3F9", ["BgHover"] = "#E8EDF8",
+        ["BgActive"] = "#D9E2F5", ["BgDisabled"] = "#E2E8F0",
+        ["BorderDefault"] = "#DCE1EE", ["BorderSubtle"] = "#EAEFF8", ["BorderFocus"] = "#4F46E5",
+        ["PrimaryAccent"] = "#4F46E5", ["PrimaryAccentDark"] = "#4338CA", ["SecondaryAccent"] = "#7C3AED",
+        ["TextPrimary"] = "#0F172A", ["TextSecondary"] = "#475569", ["TextMuted"] = "#94A3B8",
+        ["SuccessAccent"] = "#16A34A", ["WarningAccent"] = "#D97706", ["DangerAccent"] = "#DC2626", ["InfoAccent"] = "#0284C7",
+        ["SelectionBackground"] = "#DBEAFE", ["SelectionForeground"] = "#1E3A8A",
+        ["ScrollThumb"] = "#CBD5E1", ["ScrollThumbHover"] = "#94A3B8"
+    };
+
+    public static bool IsDark { get; private set; } = true;
+
+    public static string CurrentTheme => IsDark ? DarkTheme : LightTheme;
+
     public static string NormalizeTheme(string? theme)
     {
-        return string.Equals(theme, "clean_light", StringComparison.OrdinalIgnoreCase)
-            ? "clean_light"
-            : "obsidian_dark";
+        return string.Equals(theme, LightTheme, StringComparison.OrdinalIgnoreCase)
+            ? LightTheme
+            : DarkTheme;
     }
 
-    public static void Sync(Application app)
+    /// <summary>Applies a theme by name and returns the normalized name that was applied.</summary>
+    public static string Apply(Application app, string? theme)
+    {
+        var normalized = NormalizeTheme(theme);
+        IsDark = normalized == DarkTheme;
+
+        foreach (var (key, hex) in IsDark ? DarkPalette : LightPalette)
+        {
+            SetBrush(app, $"Palette.{key}", (Color)ColorConverter.ConvertFromString(hex));
+        }
+        app.Resources["Palette.ScrollTrack"] = Brushes.Transparent;
+
+        Sync(app);
+        return normalized;
+    }
+
+    private static void Sync(Application app)
     {
         // Neutrals
-        bool isDark = ZeroUI.Wpf.Theme.ZeroThemeEngine.IsDark;
-        Color bgPrimary = GetZeroColor(app, "ZeroUI.BgPrimary", isDark ? Colors.Black : Colors.White);
-        Color bgCard = GetZeroColor(app, "ZeroUI.BgCard", bgPrimary);
-        Color bgActive = GetZeroColor(app, "ZeroUI.BgActive", bgCard);
-        Color bgInput = GetZeroColor(app, "ZeroUI.BgInput", bgCard);
-        Color bgHover = GetZeroColor(app, "ZeroUI.BgHover", bgActive);
+        bool isDark = IsDark;
+        Color bgPrimary = GetPaletteColor(app, "BgPrimary", isDark ? Colors.Black : Colors.White);
+        Color bgCard = GetPaletteColor(app, "BgCard", bgPrimary);
+        Color bgActive = GetPaletteColor(app, "BgActive", bgCard);
+        Color bgInput = GetPaletteColor(app, "BgInput", bgCard);
+        Color bgHover = GetPaletteColor(app, "BgHover", bgActive);
         Color bgMedia = Blend(isDark ? Colors.Black : Colors.SlateGray, bgPrimary, isDark ? 0.28 : 0.08);
-        Color textPrimary = GetZeroColor(app, "ZeroUI.TextPrimary", isDark ? Colors.White : Colors.Black);
-        Color textSecondary = GetZeroColor(app, "ZeroUI.TextSecondary", textPrimary);
-        Color rawTextMuted = GetZeroColor(app, "ZeroUI.TextMuted", textSecondary);
-        Color borderDefault = GetZeroColor(app, "ZeroUI.BorderDefault", bgHover);
-        Color borderSubtle = GetZeroColor(app, "ZeroUI.BorderSubtle", borderDefault);
+        Color textPrimary = GetPaletteColor(app, "TextPrimary", isDark ? Colors.White : Colors.Black);
+        Color textSecondary = GetPaletteColor(app, "TextSecondary", textPrimary);
+        Color rawTextMuted = GetPaletteColor(app, "TextMuted", textSecondary);
+        Color borderDefault = GetPaletteColor(app, "BorderDefault", bgHover);
+        Color borderSubtle = GetPaletteColor(app, "BorderSubtle", borderDefault);
         Color borderStrong = Blend(textSecondary, borderDefault, 0.35);
 
         SetBrush(app, "BrushBgDark", bgPrimary);
@@ -49,10 +101,10 @@ public static class ThemeTokenService
         SetBrush(app, "BrushTextMuted", textMuted);
 
         // Accents
-        Color rawAccent = GetZeroColor(app, "ZeroUI.PrimaryAccent", textPrimary);
+        Color rawAccent = GetPaletteColor(app, "PrimaryAccent", textPrimary);
         Color accent = EnsureContrastOnSurfaces(rawAccent, contrastTarget, 4.6, bgCard, bgActive);
-        Color accentDark = GetZeroColor(app, "ZeroUI.PrimaryAccentDark", accent);
-        Color secondaryAccent = GetZeroColor(app, "ZeroUI.SecondaryAccent", accent);
+        Color accentDark = GetPaletteColor(app, "PrimaryAccentDark", accent);
+        Color secondaryAccent = GetPaletteColor(app, "SecondaryAccent", accent);
         SetBrush(app, "BrushPrimaryAccent", accent);
         SetBrush(app, "BrushPrimaryAccentDark", accentDark);
         SetBrush(app, "BrushSecondaryAccent", secondaryAccent);
@@ -74,10 +126,10 @@ public static class ThemeTokenService
         }
 
         // Semantic triplets with WCAG AA contrast on both card and tinted background
-        SetSemanticTokens(app, "Success", GetZeroColor(app, "ZeroUI.SuccessAccent", accent), bgCard, contrastTarget);
-        SetSemanticTokens(app, "Info", GetZeroColor(app, "ZeroUI.InfoAccent", rawAccent), bgCard, contrastTarget);
-        SetSemanticTokens(app, "Warning", GetZeroColor(app, "ZeroUI.WarningAccent", accent), bgCard, contrastTarget);
-        SetSemanticTokens(app, "Danger", GetZeroColor(app, "ZeroUI.DangerAccent", accent), bgCard, contrastTarget);
+        SetSemanticTokens(app, "Success", GetPaletteColor(app, "SuccessAccent", accent), bgCard, contrastTarget);
+        SetSemanticTokens(app, "Info", GetPaletteColor(app, "InfoAccent", rawAccent), bgCard, contrastTarget);
+        SetSemanticTokens(app, "Warning", GetPaletteColor(app, "WarningAccent", accent), bgCard, contrastTarget);
+        SetSemanticTokens(app, "Danger", GetPaletteColor(app, "DangerAccent", accent), bgCard, contrastTarget);
     }
 
     private static void SetSemanticTokens(Application app, string state, Color stateColor, Color bgCard, Color contrastTarget)
@@ -109,9 +161,9 @@ public static class ThemeTokenService
         return toward;
     }
 
-    private static Color GetZeroColor(Application app, string key, Color fallback)
+    private static Color GetPaletteColor(Application app, string key, Color fallback)
     {
-        return app.TryFindResource(key) switch
+        return app.TryFindResource($"Palette.{key}") switch
         {
             SolidColorBrush brush => brush.Color,
             Color color => color,
