@@ -6,7 +6,7 @@ namespace ZWall.Services;
 public static class TopicResolver
 {
     private static readonly ConcurrentDictionary<string, int> _sequentialIndices = new();
-    private static readonly Random _random = new();
+    private static readonly char[] TopicSeparators = [',', ';', '|'];
 
     /// <summary>
     /// Phân tích danh sách các topic từ chuỗi raw (phân tách bởi dấu phẩy, chấm phẩy hoặc dấu gạch đứng).
@@ -19,7 +19,7 @@ public static class TopicResolver
         }
 
         return rawInput
-            .Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries)
+            .Split(TopicSeparators, StringSplitOptions.RemoveEmptyEntries)
             .Select(t => t.Trim())
             .Where(t => !string.IsNullOrEmpty(t))
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -53,14 +53,8 @@ public static class TopicResolver
             int safeIndex = Math.Abs(nextIndex) % topics.Count;
             return topics[safeIndex];
         }
-        else
-        {
-            // Ngẫu nhiên
-            lock (_random)
-            {
-                return topics[_random.Next(topics.Count)];
-            }
-        }
+
+        return topics[Random.Shared.Next(topics.Count)];
     }
 
     /// <summary>

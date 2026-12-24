@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Diagnostics;
+using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -58,6 +59,8 @@ public class MonitorConfig
 
 public class AppSettings
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
     public WallpaperMode Mode { get; set; } = WallpaperMode.Synced;
     public WallpaperScale Scale { get; set; } = WallpaperScale.Fill;
     public int IntervalMinutes { get; set; } = 15;
@@ -79,7 +82,14 @@ public class AppSettings
         var defaultFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "ZWall Wallpapers");
         if (!Directory.Exists(defaultFolder))
         {
-            try { Directory.CreateDirectory(defaultFolder); } catch { }
+            try
+            {
+                Directory.CreateDirectory(defaultFolder);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Debug.WriteLine($"[AppSettings] Failed to create favorites folder '{defaultFolder}': {ex.Message}");
+            }
         }
         return defaultFolder;
     }
@@ -154,9 +164,9 @@ public class AppSettings
                     return settings;
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Fallback
+                Debug.WriteLine($"[AppSettings] Failed to load settings '{path}': {ex.Message}");
             }
         }
         return new AppSettings();
@@ -171,8 +181,10 @@ public class AppSettings
             Directory.CreateDirectory(dir);
         }
 
-        var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(path, json);
+        var json = JsonSerializer.Serialize(this, JsonOptions);
+        var tempPath = path + ".tmp";
+        File.WriteAllText(tempPath, json);
+        File.Move(tempPath, path, overwrite: true);
     }
 
     private static string GetSettingsPath()

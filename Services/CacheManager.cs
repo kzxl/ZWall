@@ -1,5 +1,5 @@
-﻿using System.IO;
-using System.Text.RegularExpressions;
+﻿using System.Diagnostics;
+using System.IO;
 using ZWall.Models;
 
 namespace ZWall.Services;
@@ -9,11 +9,18 @@ public class CacheStats
     public int FileCount { get; set; }
     public long TotalBytes { get; set; }
     public double TotalMegabytes => Math.Round(TotalBytes / (1024.0 * 1024.0), 1);
-    public string FormattedText => $"{TotalMegabytes:F1} MB ({FileCount} ảnh)";
+    public string FormattedText => $"{TotalMegabytes:F1} MB ({FileCount})";
 }
 
 public static class CacheManager
 {
+    private const int MaxFileNameStemLength = 40;
+    private static readonly HashSet<char> InvalidFileNameChars = [.. Path.GetInvalidFileNameChars()];
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp", ".bmp"
+    };
+
     public static readonly string RootTempDirectory = Path.Combine(Path.GetTempPath(), "ZWall");
 
     /// <summary>
@@ -60,9 +67,9 @@ public static class CacheManager
                         file.Delete();
                         toRemoveCount--;
                     }
-                    catch
+                    catch (Exception deleteEx)
                     {
-                        // File có thể đang bị lock bởi tiến trình khác, bỏ qua
+                        Debug.WriteLine($"[CacheManager] Skipped locked file '{file.FullName}': {deleteEx.Message}");
                     }
                 }
             }
@@ -93,7 +100,10 @@ public static class CacheManager
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[CacheManager] Failed to compute cache stats: {ex.Message}");
+        }
 
         return stats;
     }
@@ -127,11 +137,17 @@ public static class CacheManager
                         file.Delete();
                         deletedCount++;
                     }
-                    catch { }
+                    catch (Exception deleteEx)
+                    {
+                        Debug.WriteLine($"[CacheManager] Skipped locked file '{file.FullName}': {deleteEx.Message}");
+                    }
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[CacheManager] Failed to clear cache: {ex.Message}");
+        }
 
         return deletedCount;
     }
@@ -185,19 +201,22 @@ public static class CacheManager
         }
     }
 
-    private static bool IsImageFile(string ext)
-    {
-        var e = ext.ToLowerInvariant();
-        return e == ".jpg" || e == ".jpeg" || e == ".png" || e == ".webp" || e == ".bmp";
-    }
+    private static bool IsImageFile(string ext) => ImageExtensions.Contains(ext);
 
     private static string SanitizeFileName(string name)
     {
-        string invalidChars = Regex.Escape(new string(Path.GetInvalidFileNameChars()));
-        string sanitized = Regex.Replace(name, $"[{invalidChars}]", "_");
-        if (sanitized.Length > 40)
+        string sanitized = string.Create(name.Length, name, static (span, source) =>
         {
-            sanitized = sanitized.Substring(0, 40).Trim();
+            for (int i = 0; i < source.Length; i++)
+            {
+                char c = source[i];
+                span[i] = InvalidFileNameChars.Contains(c) ? '_' : c;
+            }
+        });
+
+        if (sanitized.Length > MaxFileNameStemLength)
+        {
+            sanitized = sanitized[..MaxFileNameStemLength].Trim();
         }
         return sanitized;
     }

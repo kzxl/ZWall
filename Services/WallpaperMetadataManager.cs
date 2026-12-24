@@ -37,7 +37,7 @@ public class WallpaperMetadataManager
             {
                 FilePath = filePath,
                 Title = Path.GetFileNameWithoutExtension(filePath),
-                Author = "Không rõ tác giả",
+                Author = string.Empty,
                 Provider = "Local"
             };
             _cache[filePath] = fallback;
