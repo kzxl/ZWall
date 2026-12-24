@@ -1,0 +1,124 @@
+<UserControl x:Class="ZWall.Views.LiveWallpaperTabView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel MaxWidth="820" HorizontalAlignment="Left">
+
+        <!-- Card 1: Video source -->
+        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding LiveVideoTitleText}"
+                               Style="{StaticResource SectionHeaderTextStyle}" VerticalAlignment="Center"/>
+
+                    <!-- Running status badge -->
+                    <Border Grid.Column="1" BorderThickness="1" CornerRadius="4" Padding="8,2" VerticalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{DynamicResource BrushBgInput}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLiveWallpaperRunning}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource BrushSuccessBg}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource BrushSuccessBorder}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsLiveWallpaperRunning}" Value="False">
+                                        <Setter Property="Background" Value="{DynamicResource BrushBgInput}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource BrushBorderSubtle}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding LiveWallpaperStatusText}" FontSize="11" FontWeight="SemiBold">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLiveWallpaperRunning}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource BrushSuccessFg}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsLiveWallpaperRunning}" Value="False">
+                                            <Setter Property="Foreground" Value="{DynamicResource BrushTextMuted}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Border>
+                </Grid>
+
+                <TextBlock Text="{Binding LiveVideoDescText}" Style="{StaticResource MutedCaptionTextStyle}"
+                           TextWrapping="Wrap" Margin="0,4,0,14"/>
+
+                <TextBlock Text="{Binding LiveVideoFileLabelText}" FontSize="12.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource BrushTextPrimary}" Margin="0,0,0,6"/>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox Grid.Column="0" Text="{Binding LiveVideoPath, UpdateSourceTrigger=PropertyChanged}"
+                             VerticalContentAlignment="Center"/>
+                    <Button Grid.Column="1" Content="{Binding LiveBrowseVideoBtnText}"
+                            Command="{Binding BrowseLiveVideoCommand}"
+                            Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Card 2: Performance & audio -->
+        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,12">
+            <StackPanel>
+                <TextBlock Text="{Binding LivePerfTitleText}" Style="{StaticResource SectionHeaderTextStyle}"
+                           Margin="0,0,0,12"/>
+
+                <CheckBox Content="{Binding LivePauseFullscreenText}"
+                          IsChecked="{Binding LivePauseOnFullscreen, Mode=TwoWay}"
+                          FontSize="12.5" Margin="0,0,0,8"/>
+                <CheckBox Content="{Binding LivePauseBatteryText}"
+                          IsChecked="{Binding LivePauseOnBattery, Mode=TwoWay}"
+                          FontSize="12.5" Margin="0,0,0,14"/>
+
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding LiveVolumeLabelText}" VerticalAlignment="Center"
+                               Foreground="{DynamicResource BrushTextSecondary}" Margin="0,0,12,0"/>
+                    <Slider Minimum="0" Maximum="1" Value="{Binding LiveVolume, Mode=TwoWay}"
+                            SmallChange="0.05" LargeChange="0.1" Width="280" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding LiveVolumePercentText}" Style="{StaticResource TabularTextStyle}"
+                               MinWidth="40" TextAlignment="Right" VerticalAlignment="Center"
+                               FontWeight="SemiBold" Foreground="{DynamicResource BrushTextPrimary}"
+                               Margin="10,0,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Action row: Secondary when idle, Danger when running (footer keeps the single PrimaryButton) -->
+        <StackPanel Orientation="Horizontal">
+            <Button Content="{Binding LiveWallpaperActionBtnText}" Command="{Binding ToggleLiveWallpaperCommand}"
+                    MinWidth="160">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLiveWallpaperRunning}" Value="True">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Foreground" Value="{DynamicResource BrushDangerFg}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource BrushDangerBorder}"/>
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsLiveWallpaperRunning}" Value="True"/>
+                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Background" Value="{DynamicResource BrushDangerBg}"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
