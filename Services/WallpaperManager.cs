@@ -1,4 +1,4 @@
-﻿using System.Drawing;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -77,78 +77,104 @@ public static class WallpaperManager
     {
     }
 
-    public static List<MonitorInfoItem> GetMonitors()
+    private static T WithDesktopWallpaper<T>(Func<IDesktopWallpaper, T> action)
     {
-        var list = new List<MonitorInfoItem>();
+        var desktopWallpaper = (IDesktopWallpaper)new DesktopWallpaper();
         try
         {
-            var desktopWallpaper = (IDesktopWallpaper)new DesktopWallpaper();
-            uint count = desktopWallpaper.GetMonitorDevicePathCount();
-            var allScreens = Screen.AllScreens;
+            return action(desktopWallpaper);
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(desktopWallpaper);
+        }
+    }
 
-            for (uint i = 0; i < count; i++)
-            {
-                desktopWallpaper.GetMonitorDevicePathAt(i, out var monitorId);
-                var rect = desktopWallpaper.GetMonitorRECT(monitorId);
-                int w = rect.Right - rect.Left;
-                int h = rect.Bottom - rect.Top;
-
-                var matchingScreen = allScreens.FirstOrDefault(s => s.Bounds.Width == w && s.Bounds.Height == h) 
-                                      ?? (i < allScreens.Length ? allScreens[i] : null);
-
-                var deviceName = matchingScreen?.DeviceName ?? $"\\\\.\\DISPLAY{i + 1}";
-                var isPrimary = matchingScreen?.Primary ?? (i == 0);
-
-                string currentWp = string.Empty;
-                try
-                {
-                    currentWp = desktopWallpaper.GetWallpaper(monitorId) ?? string.Empty;
-                }
-                catch { }
-
-                list.Add(new MonitorInfoItem
-                {
-                    Index = i,
-                    MonitorId = monitorId,
-                    DeviceName = deviceName,
-                    FriendlyName = $"Màn hình {i + 1}{(isPrimary ? " (Chính)" : "")} - {w}x{h}",
-                    Width = w,
-                    Height = h,
-                    Left = rect.Left,
-                    Top = rect.Top,
-                    Right = rect.Right,
-                    Bottom = rect.Bottom,
-                    IsPrimary = isPrimary,
-                    CurrentWallpaper = currentWp
-                });
-            }
+    public static List<MonitorInfoItem> GetMonitors()
+    {
+        try
+        {
+            return WithDesktopWallpaper(EnumerateMonitors);
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[WallpaperManager] Error getting monitors via COM: {ex.Message}");
-            
-            // Fallback to Screen.AllScreens
-            var screens = Screen.AllScreens;
-            for (int i = 0; i < screens.Length; i++)
+            Debug.WriteLine($"[WallpaperManager] Error getting monitors via COM: {ex.Message}");
+            return EnumerateScreensFallback();
+        }
+    }
+
+    private static List<MonitorInfoItem> EnumerateMonitors(IDesktopWallpaper desktopWallpaper)
+    {
+        var list = new List<MonitorInfoItem>();
+        uint count = desktopWallpaper.GetMonitorDevicePathCount();
+        var allScreens = Screen.AllScreens;
+
+        for (uint i = 0; i < count; i++)
+        {
+            desktopWallpaper.GetMonitorDevicePathAt(i, out var monitorId);
+            var rect = desktopWallpaper.GetMonitorRECT(monitorId);
+            int w = rect.Right - rect.Left;
+            int h = rect.Bottom - rect.Top;
+
+            var matchingScreen = allScreens.FirstOrDefault(s => s.Bounds.Width == w && s.Bounds.Height == h)
+                                  ?? (i < allScreens.Length ? allScreens[i] : null);
+
+            var deviceName = matchingScreen?.DeviceName ?? $"\\\\.\\DISPLAY{i + 1}";
+            var isPrimary = matchingScreen?.Primary ?? (i == 0);
+
+            string currentWp = string.Empty;
+            try
             {
-                list.Add(new MonitorInfoItem
-                {
-                    Index = (uint)i,
-                    MonitorId = string.Empty,
-                    DeviceName = screens[i].DeviceName,
-                    FriendlyName = $"Màn hình {i + 1}{(screens[i].Primary ? " (Chính)" : "")} - {screens[i].Bounds.Width}x{screens[i].Bounds.Height}",
-                    Width = screens[i].Bounds.Width,
-                    Height = screens[i].Bounds.Height,
-                    Left = screens[i].Bounds.Left,
-                    Top = screens[i].Bounds.Top,
-                    Right = screens[i].Bounds.Right,
-                    Bottom = screens[i].Bounds.Bottom,
-                    IsPrimary = screens[i].Primary,
-                    CurrentWallpaper = string.Empty
-                });
+                currentWp = desktopWallpaper.GetWallpaper(monitorId) ?? string.Empty;
             }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[WallpaperManager] COM GetWallpaper error for monitor {i}: {ex.Message}");
+            }
+
+            list.Add(new MonitorInfoItem
+            {
+                Index = i,
+                MonitorId = monitorId,
+                DeviceName = deviceName,
+                FriendlyName = $"Display {i + 1}",
+                Width = w,
+                Height = h,
+                Left = rect.Left,
+                Top = rect.Top,
+                Right = rect.Right,
+                Bottom = rect.Bottom,
+                IsPrimary = isPrimary,
+                CurrentWallpaper = currentWp
+            });
         }
 
+        return list;
+    }
+
+    private static List<MonitorInfoItem> EnumerateScreensFallback()
+    {
+        var list = new List<MonitorInfoItem>();
+        var screens = Screen.AllScreens;
+        for (int i = 0; i < screens.Length; i++)
+        {
+            var bounds = screens[i].Bounds;
+            list.Add(new MonitorInfoItem
+            {
+                Index = (uint)i,
+                MonitorId = string.Empty,
+                DeviceName = screens[i].DeviceName,
+                FriendlyName = $"Display {i + 1}",
+                Width = bounds.Width,
+                Height = bounds.Height,
+                Left = bounds.Left,
+                Top = bounds.Top,
+                Right = bounds.Right,
+                Bottom = bounds.Bottom,
+                IsPrimary = screens[i].Primary,
+                CurrentWallpaper = string.Empty
+            });
+        }
         return list;
     }
 
@@ -156,141 +182,132 @@ public static class WallpaperManager
     {
         try
         {
-            var desktopWallpaper = (IDesktopWallpaper)new DesktopWallpaper();
-            if (!string.IsNullOrWhiteSpace(monitorId))
+            return WithDesktopWallpaper(desktopWallpaper =>
             {
-                return desktopWallpaper.GetWallpaper(monitorId) ?? string.Empty;
-            }
+                if (!string.IsNullOrWhiteSpace(monitorId))
+                {
+                    return desktopWallpaper.GetWallpaper(monitorId) ?? string.Empty;
+                }
 
-            uint count = desktopWallpaper.GetMonitorDevicePathCount();
-            if (count > 0)
-            {
+                if (desktopWallpaper.GetMonitorDevicePathCount() == 0)
+                {
+                    return string.Empty;
+                }
+
                 desktopWallpaper.GetMonitorDevicePathAt(0, out var firstId);
                 return desktopWallpaper.GetWallpaper(firstId) ?? string.Empty;
-            }
+            });
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[WallpaperManager] COM GetWallpaper error: {ex.Message}");
+            Debug.WriteLine($"[WallpaperManager] COM GetWallpaper error: {ex.Message}");
+            return string.Empty;
         }
-        return string.Empty;
     }
 
     public static bool SetWallpaper(string? monitorId, string? imagePath)
     {
         if (string.IsNullOrEmpty(imagePath) || !File.Exists(imagePath))
         {
-            System.Diagnostics.Debug.WriteLine($"[WallpaperManager] Image file not found: {imagePath}");
+            Debug.WriteLine($"[WallpaperManager] Image file not found: {imagePath}");
             return false;
         }
 
-        bool comSuccess = false;
-
-        // 1. Try Windows COM IDesktopWallpaper
         try
         {
-            var desktopWallpaper = (IDesktopWallpaper)new DesktopWallpaper();
-
-            if (!string.IsNullOrWhiteSpace(monitorId))
+            return WithDesktopWallpaper(desktopWallpaper =>
             {
-                // CRITICAL: When setting per-monitor wallpaper, ONLY call COM SetWallpaper.
-                // NEVER call SystemParametersInfo here as it will broadcast and overwrite ALL monitors!
-                desktopWallpaper.SetWallpaper(monitorId, imagePath);
-                return true;
-            }
-            else
-            {
-                // Synced mode: set on each monitor explicitly
-                uint count = desktopWallpaper.GetMonitorDevicePathCount();
-                if (count > 0)
+                if (!string.IsNullOrWhiteSpace(monitorId))
                 {
-                    for (uint i = 0; i < count; i++)
-                    {
-                        desktopWallpaper.GetMonitorDevicePathAt(i, out var mId);
-                        if (!string.IsNullOrEmpty(mId))
-                        {
-                            desktopWallpaper.SetWallpaper(mId, imagePath);
-                        }
-                    }
-                    comSuccess = true;
+                    // CRITICAL: Per-monitor mode must ONLY call COM SetWallpaper.
+                    // SystemParametersInfo broadcasts and would overwrite ALL monitors.
+                    desktopWallpaper.SetWallpaper(monitorId, imagePath);
+                    return true;
                 }
-                else
+
+                uint count = desktopWallpaper.GetMonitorDevicePathCount();
+                if (count == 0)
                 {
                     desktopWallpaper.SetWallpaper(null, imagePath);
-                    comSuccess = true;
+                    return true;
                 }
-            }
+
+                for (uint i = 0; i < count; i++)
+                {
+                    desktopWallpaper.GetMonitorDevicePathAt(i, out var mId);
+                    if (!string.IsNullOrEmpty(mId))
+                    {
+                        desktopWallpaper.SetWallpaper(mId, imagePath);
+                    }
+                }
+                return true;
+            });
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[WallpaperManager] COM SetWallpaper error: {ex.Message}");
+            Debug.WriteLine($"[WallpaperManager] COM SetWallpaper error: {ex.Message}");
         }
 
-        // If COM succeeded for Synced mode, we're done
-        if (comSuccess)
+        // Win32 fallback is only safe in Synced mode (no monitorId).
+        if (!string.IsNullOrWhiteSpace(monitorId))
         {
-            return true;
+            return false;
         }
 
-        // 2. Fallback to Win32 SystemParametersInfo ONLY when monitorId is null (Synced mode fallback)
-        if (string.IsNullOrWhiteSpace(monitorId))
+        try
         {
-            try
-            {
-                int result = SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, imagePath, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-                return result != 0;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[WallpaperManager] SystemParametersInfo error: {ex.Message}");
-            }
+            int result = SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, imagePath, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+            return result != 0;
         }
-
-        return false;
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[WallpaperManager] SystemParametersInfo error: {ex.Message}");
+            return false;
+        }
     }
 
     public static void SetPosition(WallpaperScale scale, bool refreshImmediately = false)
     {
-        // 1. Update Windows Registry for scale style
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop", true);
             if (key != null)
             {
-                string style = "10"; // Fill
-                string tile = "0";
-                switch (scale)
+                var (style, tile) = scale switch
                 {
-                    case WallpaperScale.Center: style = "0"; tile = "0"; break;
-                    case WallpaperScale.Tile: style = "0"; tile = "1"; break;
-                    case WallpaperScale.Stretch: style = "2"; tile = "0"; break;
-                    case WallpaperScale.Fit: style = "6"; tile = "0"; break;
-                    case WallpaperScale.Fill: style = "10"; tile = "0"; break;
-                    case WallpaperScale.Span: style = "22"; tile = "0"; break;
-                }
+                    WallpaperScale.Center => ("0", "0"),
+                    WallpaperScale.Tile => ("0", "1"),
+                    WallpaperScale.Stretch => ("2", "0"),
+                    WallpaperScale.Fit => ("6", "0"),
+                    WallpaperScale.Span => ("22", "0"),
+                    _ => ("10", "0")
+                };
                 key.SetValue("WallpaperStyle", style);
                 key.SetValue("TileWallpaper", tile);
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[WallpaperManager] Registry scale error: {ex.Message}");
+            Debug.WriteLine($"[WallpaperManager] Registry scale error: {ex.Message}");
         }
 
-        // 2. Apply via COM
         try
         {
-            var desktopWallpaper = (IDesktopWallpaper)new DesktopWallpaper();
-            desktopWallpaper.SetPosition((int)scale);
-
-            if (refreshImmediately)
+            WithDesktopWallpaper(desktopWallpaper =>
             {
-                RefreshCurrentWallpapers();
-            }
+                desktopWallpaper.SetPosition((int)scale);
+                return true;
+            });
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[WallpaperManager] COM SetPosition error: {ex.Message}");
+            Debug.WriteLine($"[WallpaperManager] COM SetPosition error: {ex.Message}");
+            return;
+        }
+
+        if (refreshImmediately)
+        {
+            RefreshCurrentWallpapers();
         }
     }
 
@@ -298,35 +315,38 @@ public static class WallpaperManager
     {
         try
         {
-            var desktopWallpaper = (IDesktopWallpaper)new DesktopWallpaper();
-            uint count = desktopWallpaper.GetMonitorDevicePathCount();
-            if (count > 0)
+            WithDesktopWallpaper(desktopWallpaper =>
             {
+                uint count = desktopWallpaper.GetMonitorDevicePathCount();
+                if (count == 0)
+                {
+                    ReapplyWallpaper(desktopWallpaper, null);
+                    return true;
+                }
+
                 for (uint i = 0; i < count; i++)
                 {
                     desktopWallpaper.GetMonitorDevicePathAt(i, out var mId);
                     if (!string.IsNullOrEmpty(mId))
                     {
-                        string current = desktopWallpaper.GetWallpaper(mId);
-                        if (!string.IsNullOrEmpty(current) && File.Exists(current))
-                        {
-                            desktopWallpaper.SetWallpaper(mId, current);
-                        }
+                        ReapplyWallpaper(desktopWallpaper, mId);
                     }
                 }
-            }
-            else
-            {
-                string current = desktopWallpaper.GetWallpaper(null);
-                if (!string.IsNullOrEmpty(current) && File.Exists(current))
-                {
-                    desktopWallpaper.SetWallpaper(null, current);
-                }
-            }
+                return true;
+            });
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[WallpaperManager] Error refreshing wallpapers: {ex.Message}");
+            Debug.WriteLine($"[WallpaperManager] Error refreshing wallpapers: {ex.Message}");
+        }
+    }
+
+    private static void ReapplyWallpaper(IDesktopWallpaper desktopWallpaper, string? monitorId)
+    {
+        string current = desktopWallpaper.GetWallpaper(monitorId);
+        if (!string.IsNullOrEmpty(current) && File.Exists(current))
+        {
+            desktopWallpaper.SetWallpaper(monitorId, current);
         }
     }
 }

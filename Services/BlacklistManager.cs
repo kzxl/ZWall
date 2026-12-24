@@ -1,15 +1,19 @@
-﻿using System.IO;
+﻿using System.Diagnostics;
+using System.IO;
 using System.Text.Json;
 
 namespace ZWall.Services;
 
 public class BlacklistManager
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private static readonly Lazy<BlacklistManager> _instance = new(() => new BlacklistManager());
     public static BlacklistManager Instance => _instance.Value;
 
     private readonly HashSet<string> _blacklisted = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _lock = new();
+    private readonly object _saveLock = new();
+    private readonly string _filePath;
 
     public int Count
     {
@@ -22,8 +26,14 @@ public class BlacklistManager
         }
     }
 
-    public BlacklistManager()
+    public BlacklistManager() : this(GetBlacklistFilePath())
     {
+    }
+
+    internal BlacklistManager(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        _filePath = filePath;
         Load();
     }
 
@@ -33,7 +43,7 @@ public class BlacklistManager
 
         lock (_lock)
         {
-            return _blacklisted.Contains(pathOrUrl.Trim()) || 
+            return _blacklisted.Contains(pathOrUrl.Trim()) ||
                    _blacklisted.Contains(Path.GetFileName(pathOrUrl));
         }
     }
@@ -61,41 +71,31 @@ public class BlacklistManager
 
     private void Load()
     {
-        var path = GetBlacklistFilePath();
-        if (File.Exists(path))
+        if (!File.Exists(_filePath)) return;
+
+        try
         {
-            try
+            var json = File.ReadAllText(_filePath);
+            var list = JsonSerializer.Deserialize<List<string>>(json);
+            if (list == null) return;
+
+            lock (_lock)
             {
-                var json = File.ReadAllText(path);
-                var list = JsonSerializer.Deserialize<List<string>>(json);
-                if (list != null)
+                _blacklisted.Clear();
+                foreach (var item in list)
                 {
-                    lock (_lock)
-                    {
-                        _blacklisted.Clear();
-                        foreach (var item in list)
-                        {
-                            _blacklisted.Add(item);
-                        }
-                    }
+                    _blacklisted.Add(item);
                 }
             }
-            catch
-            {
-                // Fallback
-            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[BlacklistManager] Failed to load blacklist '{_filePath}': {ex.Message}");
         }
     }
 
     private void Save()
     {
-        var path = GetBlacklistFilePath();
-        var dir = Path.GetDirectoryName(path);
-        if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-        {
-            Directory.CreateDirectory(dir);
-        }
-
         try
         {
             List<string> snapshot;
@@ -103,10 +103,26 @@ public class BlacklistManager
             {
                 snapshot = [.. _blacklisted];
             }
-            var json = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(path, json);
+
+            var json = JsonSerializer.Serialize(snapshot, JsonOptions);
+
+            lock (_saveLock)
+            {
+                var dir = Path.GetDirectoryName(_filePath);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                var tempPath = _filePath + ".tmp";
+                File.WriteAllText(tempPath, json);
+                File.Move(tempPath, _filePath, overwrite: true);
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[BlacklistManager] Failed to save blacklist '{_filePath}': {ex.Message}");
+        }
     }
 
     private static string GetBlacklistFilePath()

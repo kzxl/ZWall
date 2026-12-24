@@ -20,7 +20,10 @@ public static class WallpaperWatermarkService
                 Directory.CreateDirectory(OverlayDir);
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[WallpaperWatermarkService] Failed to create overlay directory: {ex.Message}");
+        }
     }
 
     /// <summary>
@@ -62,11 +65,11 @@ public static class WallpaperWatermarkService
 
                 string titleText = metadata.DisplayTitle;
                 string authorText = !string.IsNullOrWhiteSpace(metadata.Author)
-                    ? $"Ảnh bởi: {metadata.Author}"
-                    : (!string.IsNullOrWhiteSpace(metadata.Provider) ? $"Nguồn: {metadata.Provider}" : string.Empty);
+                    ? metadata.Author
+                    : (!string.IsNullOrWhiteSpace(metadata.Provider) ? metadata.Provider : string.Empty);
 
-                using var titleFont = new Font("Segoe UI", 16f * scale, FontStyle.Bold, GraphicsUnit.Pixel);
-                using var authorFont = new Font("Segoe UI", 12.5f * scale, FontStyle.Regular, GraphicsUnit.Pixel);
+                using var titleFont = CreateWatermarkFont(16f * scale, FontStyle.Bold);
+                using var authorFont = CreateWatermarkFont(12.5f * scale, FontStyle.Regular);
 
                 var titleSize = g.MeasureString(titleText, titleFont);
                 var authorSize = !string.IsNullOrEmpty(authorText) ? g.MeasureString(authorText, authorFont) : SizeF.Empty;
@@ -143,6 +146,13 @@ public static class WallpaperWatermarkService
         }
     }
 
+    private static Font CreateWatermarkFont(float pixelSize, FontStyle style)
+    {
+        using var systemFont = SystemFonts.MessageBoxFont;
+        var family = systemFont?.FontFamily ?? FontFamily.GenericSansSerif;
+        return new Font(family, pixelSize, style, GraphicsUnit.Pixel);
+    }
+
     private static GraphicsPath GetRoundedRectanglePath(RectangleF rect, float radius)
     {
         var path = new GraphicsPath();
@@ -186,9 +196,15 @@ public static class WallpaperWatermarkService
                         File.Delete(file);
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"[WallpaperWatermarkService] Skipped overlay '{file}': {ex.Message}");
+                }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[WallpaperWatermarkService] Overlay cleanup failed: {ex.Message}");
+        }
     }
 }

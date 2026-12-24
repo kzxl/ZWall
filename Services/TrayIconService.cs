@@ -85,7 +85,10 @@ public class TrayIconService : IDisposable
 
             _trayIcon.Text = tooltip;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Failed to update tooltip: {ex.Message}");
+        }
     }
 
     private void PopulateContextMenu(ContextMenuStrip menu)
@@ -98,7 +101,7 @@ public class TrayIconService : IDisposable
         {
             ForeColor = MenuPalette.TextPrimary
         };
-        menuNext.Click += async (_, _) => await _scheduler.ChangeWallpaperAsync();
+        menuNext.Click += (_, _) => FireAndForget(() => _scheduler.ChangeWallpaperAsync());
         menu.Items.Add(menuNext);
 
         // 3. Previous Background
@@ -108,7 +111,7 @@ public class TrayIconService : IDisposable
             Enabled = canGoBack,
             ForeColor = canGoBack ? MenuPalette.TextPrimary : MenuPalette.TextSecondary
         };
-        menuPrev.Click += async (_, _) => await _scheduler.PreviousWallpaperAsync();
+        menuPrev.Click += (_, _) => FireAndForget(_scheduler.PreviousWallpaperAsync);
         menu.Items.Add(menuPrev);
 
         // 4. Pause / Resume Toggle
@@ -144,7 +147,7 @@ public class TrayIconService : IDisposable
         {
             ForeColor = MenuPalette.Danger
         };
-        menuNeverShowAgain.Click += async (_, _) => await _scheduler.BlacklistCurrentAsync();
+        menuNeverShowAgain.Click += (_, _) => FireAndForget(() => _scheduler.BlacklistCurrentAsync());
         menu.Items.Add(menuNeverShowAgain);
 
         // 8. Open Cache Folder
@@ -179,7 +182,7 @@ public class TrayIconService : IDisposable
                     ForeColor = MenuPalette.TextPrimary
                 };
                 uint idx = monitor.Index;
-                mItem.Click += async (_, _) => await _scheduler.ChangeWallpaperForMonitorAsync(idx);
+                mItem.Click += (_, _) => FireAndForget(() => _scheduler.ChangeWallpaperForMonitorAsync(idx));
                 menuMulti.DropDownItems.Add(mItem);
             }
 
@@ -187,7 +190,7 @@ public class TrayIconService : IDisposable
             {
                 ForeColor = MenuPalette.Success
             };
-            mSyncAll.Click += async (_, _) => await _scheduler.ChangeWallpaperAsync();
+            mSyncAll.Click += (_, _) => FireAndForget(() => _scheduler.ChangeWallpaperAsync());
             menuMulti.DropDownItems.Add(new ToolStripSeparator());
             menuMulti.DropDownItems.Add(mSyncAll);
 
@@ -220,6 +223,24 @@ public class TrayIconService : IDisposable
         };
         menuExit.Click += (_, _) => _exitAppAction();
         menu.Items.Add(menuExit);
+    }
+
+    private static void FireAndForget(Func<Task> action) => _ = RunGuardedAsync(action);
+
+    private static async Task RunGuardedAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (OperationCanceledException)
+        {
+            Debug.WriteLine("[TrayIconService] Tray action cancelled.");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Tray action failed: {ex}");
+        }
     }
 
     private static void ClearAndDisposeMenu(ContextMenuStrip menu)
@@ -291,7 +312,10 @@ public class TrayIconService : IDisposable
             {
                 Process.Start("explorer.exe", $"/select,\"{currentImg}\"");
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[TrayIconService] Failed to open Explorer: {ex.Message}");
+            }
         }
         else
         {
@@ -310,7 +334,10 @@ public class TrayIconService : IDisposable
         {
             Process.Start("explorer.exe", cachePath);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Failed to open cache folder: {ex.Message}");
+        }
     }
 
     private static Icon LoadAppIcon()
@@ -328,7 +355,10 @@ public class TrayIconService : IDisposable
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Failed to extract process icon: {ex.Message}");
+        }
 
         // 2. Try loading from WPF pack application resource stream
         try
@@ -343,7 +373,10 @@ public class TrayIconService : IDisposable
                 }
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[TrayIconService] Failed to load packed icon: {ex.Message}");
+        }
 
         // 3. Try loading from filesystem candidates
         try

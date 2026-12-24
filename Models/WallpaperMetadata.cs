@@ -1,4 +1,6 @@
-﻿namespace ZWall.Models;
+﻿using System.IO;
+
+namespace ZWall.Models;
 
 public class WallpaperMetadata
 {
@@ -9,8 +11,11 @@ public class WallpaperMetadata
     public string Provider { get; set; } = string.Empty;
     public DateTime ChangedAt { get; set; } = DateTime.Now;
 
-    public string DisplayTitle => !string.IsNullOrWhiteSpace(Title) ? Title : "Không rõ tên tác phẩm";
-    public string DisplayAuthor => !string.IsNullOrWhiteSpace(Author) ? Author : "Không rõ tác giả";
+    public string DisplayTitle => !string.IsNullOrWhiteSpace(Title)
+        ? Title
+        : (!string.IsNullOrWhiteSpace(FilePath) ? Path.GetFileNameWithoutExtension(FilePath) : string.Empty);
+
+    public string DisplayAuthor => !string.IsNullOrWhiteSpace(Author) ? Author : string.Empty;
 
     public string DisplayText
     {
@@ -26,9 +31,9 @@ public class WallpaperMetadata
             }
             if (!string.IsNullOrWhiteSpace(Author))
             {
-                return $"Ảnh bởi {Author}";
+                return Author;
             }
-            return "Không có thông tin";
+            return string.Empty;
         }
     }
 }

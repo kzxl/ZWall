@@ -57,24 +57,6 @@ public class ImagePathToBitmapConverter : IValueConverter
             case int number when number > 0:
                 value = number;
                 return true;
-            case long number when number > 0 && number <= int.MaxValue:
-                value = (int)number;
-                return true;
-            case short number when number > 0:
-                value = number;
-                return true;
-            case ushort number when number > 0:
-                value = number;
-                return true;
-            case byte number when number > 0:
-                value = number;
-                return true;
-            case sbyte number when number > 0:
-                value = number;
-                return true;
-            case uint number when number > 0 && number <= int.MaxValue:
-                value = (int)number;
-                return true;
             case string text when TryParsePositive(text, culture, out value):
                 return true;
             default:
