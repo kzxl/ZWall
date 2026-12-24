@@ -54,6 +54,23 @@ public class SchedulerTests
     }
 
     [Fact]
+    public async Task ChangeWallpaperAsync_WithCancelledToken_ReturnsFalseCleanly()
+    {
+        var provider = new StubProvider(ct =>
+        {
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult<string?>("sample.jpg");
+        });
+        using var scheduler = new Scheduler(new AppSettings(), new FakeProviderFactory(provider));
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var result = await scheduler.ChangeWallpaperAsync(cts.Token);
+
+        Assert.False(result);
+    }
+
+    [Fact]
     public void Dispose_IsIdempotent()
     {
         var scheduler = new Scheduler(new AppSettings(), new FakeProviderFactory(new StubProvider(_ => Task.FromResult<string?>(null))));
